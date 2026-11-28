@@ -1,4 +1,4 @@
-import { ExternalLink, Handshake, Heart, Server, type LucideIcon } from 'lucide-react';
+import { ExternalLink } from 'lucide-react';
 import { sponsorLogoUrl, type Companion, type TierKey } from '@/lib/sponsors';
 import { cn } from '@/lib/cn';
 import { cardHover } from '@/components/site-primitives';
@@ -7,9 +7,6 @@ import { focusRing, siteType } from '@/lib/site-design';
 const relationMeta: Record<
   TierKey,
   {
-    label: string;
-    icon: LucideIcon;
-    iconClass: string;
     waveOuterClass: string;
     waveInnerClass: string;
     hoverClass: string;
@@ -18,27 +15,18 @@ const relationMeta: Record<
   }
 > = {
   strategic: {
-    label: '开源合作伙伴',
-    icon: Handshake,
-    iconClass: 'text-[var(--cn-brand)]',
     waveOuterClass: 'border-[var(--cn-brand-line)]',
     waveInnerClass: 'border-blue-400/20',
     hoverClass: 'hover:border-[var(--cn-brand-line)]',
     initialClass: 'bg-[var(--cn-brand-soft)] text-[var(--cn-brand)]',
   },
   infrastructure: {
-    label: '资源合作伙伴',
-    icon: Server,
-    iconClass: 'text-teal-600 dark:text-teal-400',
     waveOuterClass: 'border-teal-400/30',
     waveInnerClass: 'border-[var(--cn-brand-line)]',
     hoverClass: 'hover:border-teal-500/40',
     initialClass: 'bg-teal-500/10 text-teal-700 dark:text-teal-300',
   },
   supporter: {
-    label: '个人支持者',
-    icon: Heart,
-    iconClass: 'text-amber-600 dark:text-amber-400',
     waveOuterClass: 'border-amber-400/35',
     waveInnerClass: 'border-amber-300/25',
     hoverClass: 'hover:border-amber-400/50',
@@ -117,40 +105,21 @@ function CompanionCardContent({ companion }: Readonly<{ companion: Companion }>)
         )}
       />
 
-      <div className="relative z-10 flex items-start gap-3">
+      <div className="relative z-10 flex items-center gap-3">
         <CompanionVisual companion={companion} />
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
-            <h3 className={cn('min-w-0 flex-1 break-words text-fd-foreground', siteType.cardTitle)}>
-              {companion.name}
-            </h3>
-            {companion.active && (
-              <span
-                title="持续支持中"
-                aria-label="持续支持中"
-                className="size-2 shrink-0 rounded-full bg-teal-500 shadow-[0_0_0_3px_color-mix(in_oklab,#14b8a6_12%,transparent)]"
-              />
-            )}
-          </div>
-          <div className="mt-1.5 flex flex-wrap gap-x-2.5 gap-y-1">
-            {companion.relations.map((relation) => {
-              const meta = relationMeta[relation];
-              const Icon = meta.icon;
-              return (
-                <span
-                  key={relation}
-                  className="inline-flex items-center gap-1 text-xs text-fd-muted-foreground"
-                >
-                  <Icon className={cn('size-3', meta.iconClass)} aria-hidden />
-                  {meta.label}
-                </span>
-              );
-            })}
-          </div>
-        </div>
+        <h3 className={cn('min-w-0 flex-1 break-words text-fd-foreground', siteType.cardTitle)}>
+          {companion.name}
+        </h3>
+        {companion.active && (
+          <span
+            title="持续支持中"
+            aria-label="持续支持中"
+            className="size-2 shrink-0 rounded-full bg-teal-500 shadow-[0_0_0_3px_color-mix(in_oklab,#14b8a6_12%,transparent)]"
+          />
+        )}
         {companion.url && (
           <ExternalLink
-            className="mt-0.5 size-3.5 shrink-0 text-fd-muted-foreground/60 transition-colors group-hover:text-fd-foreground"
+            className="size-3.5 shrink-0 text-fd-muted-foreground/60 transition-colors group-hover:text-fd-foreground"
             aria-hidden
           />
         )}

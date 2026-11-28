@@ -1,4 +1,5 @@
 import sponsorsData from '@/data/sponsors.json';
+import { resolveResourceNeeds } from './resource-needs';
 
 /**
  * 一个支持者（公司或个人）共有的身份字段。
@@ -61,6 +62,8 @@ export interface ResourcePartner extends Backer {
    * 这是每行的主信息——读者先看到的是满足了哪一项需求，而不是具体商品名。
    */
   need: string;
+  /** 对应 resourceNeeds 的 ID。当前贡献须填写；不再征集的历史资源可省略。 */
+  needId?: string;
   /**
    * 实际提供的具体内容（短标签，可选），如「8C16G + 10M」「ChatGPT 额度」。
    * 需求是同一类时，具体给了什么、给了多少规格，差异全在这里——也是致谢的落点。
@@ -92,23 +95,15 @@ export interface SponsorTiers {
   supporter: Supporter[];
 }
 
-/**
- * 一项当前资源需求。需求与提供者在**数据里就绑定**（provider 存提供者名字），
- * 不再让「需求清单」和「伙伴名录」两处分开维护——
- * 那种做法已经出过漏改（Boy 已提供额度，清单却还标「待支持」）。
- */
+/** 需求只描述需要什么；提供者由当前资源贡献的 needId 决定。 */
 export interface ResourceNeed {
-  /** 需要什么，如「云服务器（>=4C8G50G，带公网IP）」。 */
+  /** 区分名称相同但用途不同的需求。 */
+  id: string;
   name: string;
   /** 数量，如「×1」「不限」。 */
   qty: string;
-  /** 用途说明。 */
-  desc?: string;
-  /**
-   * 提供者名称，需与 `tiers.infrastructure` 中某条 `name` 一致；
-   * 为 `null` 表示该项待支持。页面据此解析出 Logo / 头像与链接，内联显示。
-   */
-  provider: string | null;
+  requirement: string;
+  purpose: string;
 }
 
 export interface SponsorsData {
@@ -346,22 +341,8 @@ export function getHomepageCompanions(fallbackCount = 3): Companion[] {
     }));
 }
 
-/**
- * 当前资源需求清单（含提供者解析）。页面把需求与提供者画在同一行。
- */
-export interface ResolvedResourceNeed extends ResourceNeed {
-  /** 命中 infrastructure 条目时为该贡献条目，否则为 undefined（待支持）。 */
-  providerEntry?: ResourcePartner;
-}
-
-export function getResourceNeeds(): ResolvedResourceNeed[] {
-  const partners = getResourcePartners();
-  return data.resourceNeeds.map((need) => ({
-    ...need,
-    providerEntry: need.provider
-      ? partners.find((p) => p.name === need.provider)
-      : undefined,
-  }));
+export function getResourceNeeds() {
+  return resolveResourceNeeds(data.resourceNeeds, getResourcePartners());
 }
 
 /**

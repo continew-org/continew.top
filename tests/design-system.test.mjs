@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runInThisContext } from 'node:vm';
+import sponsorsData from '../data/sponsors.json' with { type: 'json' };
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const require = createRequire(join(root, 'package.json'));
@@ -417,4 +418,76 @@ test('activity charts never draw without live data and keep their accessibility 
   assert.ok(!trendHtml.includes('style="'), 'Star trend chart must not use inline styles');
   assert.ok(!heatHtml.includes('style="'), 'Commit heatmap must not use inline styles');
   assert.ok(!switcherHtml.includes('style="'), 'Window switcher must not use inline styles');
+});
+
+const { resolveResourceNeeds } = require('./lib/resource-needs.ts');
+
+function serverNeed(id, purpose) {
+  return { id, name: '云服务器', qty: '×1', requirement: '4 核', purpose };
+}
+
+function serverContribution(name, fields) {
+  return { name, need: '云服务器', qty: '×1', period: '本期', ...fields };
+}
+
+test('resource needs: stable IDs keep identically named servers and their providers separate', () => {
+  const preview = serverNeed('preview-host', '预览');
+  const build = serverNeed('build-host', '构建');
+  const previewHost = serverContribution('同一伙伴', { needId: preview.id, current: true, detail: '预览机' });
+  const buildHost = serverContribution('同一伙伴', { needId: build.id, current: true, detail: '构建机', need: '云主机（旧称）' });
+  const needs = [preview, build];
+  const partners = [buildHost, previewHost];
+  const original = structuredClone({ needs, partners });
+
+  assert.deepEqual(resolveResourceNeeds(needs, partners), [
+    { ...preview, providers: [previewHost] },
+    { ...build, providers: [buildHost] },
+  ]);
+  assert.deepEqual({ needs, partners }, original, 'Resolving providers must not change the inputs');
+});
+
+test('resource needs: keep the first current contribution per person, in source order', () => {
+  const need = serverNeed('shared-host', '协作');
+  const zeta = serverContribution('Zeta', { needId: need.id, current: true, detail: '第一笔' });
+  const alpha = serverContribution('Alpha', { needId: need.id, current: true });
+  const partners = [{ ...alpha, current: false, period: '上期' }, zeta, alpha, { ...zeta, detail: '追加' }];
+
+  assert.deepEqual(resolveResourceNeeds([need], partners), [{ ...need, providers: [zeta, alpha] }]);
+});
+
+test('resource needs: an open need stays visible with no providers; history and unlinked records do not fill it', () => {
+  const need = serverNeed('open-host', '备用');
+  const partners = [
+    serverContribution('已结束', { needId: need.id, current: false }),
+    serverContribution('往期', { needId: need.id }),
+    serverContribution('未绑定', { current: true }),
+  ];
+
+  assert.deepEqual(resolveResourceNeeds([need], partners), [{ ...need, providers: [] }]);
+  assert.deepEqual(resolveResourceNeeds([need], []), [{ ...need, providers: [] }]);
+  assert.deepEqual(resolveResourceNeeds([], partners), []);
+});
+
+test('resource needs: a truthy JSON string is not a boolean current flag', () => {
+  const need = serverNeed('strict-host', '调试');
+  const mislabelled = serverContribution('标记误填为字符串', { needId: need.id, current: 'true' });
+
+  assert.deepEqual(resolveResourceNeeds([need], [mislabelled]), [{ ...need, providers: [] }]);
+});
+
+test('resource needs: each current sponsor record references a unique declared need and is listed once', () => {
+  const { resourceNeeds, tiers: { infrastructure } } = sponsorsData;
+  const ids = new Set();
+  for (const { id, name } of resourceNeeds) {
+    assert.ok(typeof id === 'string' && id.trim() !== '', `Missing resource need ID for ${name}`);
+    assert.ok(!ids.has(id), `Duplicate resource need ID: ${id}`);
+    ids.add(id);
+  }
+
+  const resolved = resolveResourceNeeds(resourceNeeds, infrastructure);
+  for (const { name, needId } of infrastructure.filter((partner) => partner.current === true)) {
+    assert.ok(ids.has(needId), `Current contribution by ${name} has no declared need: ${needId}`);
+    const need = resolved.find(({ id }) => id === needId);
+    assert.equal(need?.providers.filter((provider) => provider.name === name).length, 1, `${needId}: ${name}`);
+  }
 });

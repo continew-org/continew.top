@@ -13,10 +13,9 @@ import {
   afdianUrl,
   getActiveStrategic,
   getCompanions,
-  getCurrentResourcePartners,
   getResourceNeeds,
   getStrategicSeats,
-  type ResolvedResourceNeed,
+  type ResourcePartner,
 } from '@/lib/sponsors';
 import { assertSponsorAssetsExist } from '@/lib/sponsors-assets';
 import { CompanionDirectory } from '@/components/sponsor/companion-directory';
@@ -180,7 +179,7 @@ function TierCard({ tier, className }: Readonly<{ tier: Tier; className?: string
 
 function ResourceNeedsList() {
   const needs = getResourceNeeds();
-  const openCount = needs.filter((need) => !need.provider).length;
+  const openCount = needs.filter((need) => need.providers.length === 0).length;
 
   return (
     <div className="mt-5 border-t border-fd-border/60 pt-4">
@@ -194,20 +193,39 @@ function ResourceNeedsList() {
       </p>
       <ul className="mt-3 grid gap-x-6 gap-y-2.5 sm:grid-cols-2">
         {needs.map((need) => (
-          <li key={need.name} className="flex gap-2 text-sm leading-6">
-            {need.provider ? (
+          <li key={need.id} className="flex gap-2 text-sm leading-6">
+            {need.providers.length > 0 ? (
               <Check className="mt-[2px] size-3.5 shrink-0 text-teal-600 dark:text-teal-400" aria-hidden />
             ) : (
               <span className="mt-[6px] size-1.5 shrink-0 rounded-full bg-teal-500" aria-hidden />
             )}
-            <span className="min-w-0">
-              <span className="flex flex-wrap items-center gap-x-1.5">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-x-1.5">
                 <span className="font-medium text-fd-foreground">{need.name}</span>
                 <span className="text-teal-700 dark:text-teal-300">{need.qty}</span>
-              </span>
-              {need.desc && <span className="mt-0.5 block text-fd-muted-foreground">{need.desc}</span>}
-              <NeedProvider need={need} />
-            </span>
+              </div>
+              <dl className="mt-1 space-y-1 text-fd-muted-foreground">
+                <div>
+                  <dt className="inline font-medium">需求：</dt>
+                  <dd className="inline">{need.requirement}</dd>
+                </div>
+                <div>
+                  <dt className="inline font-medium">用途：</dt>
+                  <dd className="inline">{need.purpose}</dd>
+                </div>
+              </dl>
+              {need.providers.length > 0 ? (
+                <ul className="mt-1 flex flex-wrap items-center gap-x-3">
+                  {need.providers.map((partner) => (
+                    <li key={partner.name}><NeedProvider partner={partner} /></li>
+                  ))}
+                </ul>
+              ) : (
+                <span className="mt-1.5 inline-flex items-center rounded-full bg-teal-500/10 px-2 py-0.5 text-xs font-medium text-teal-700 dark:text-teal-300">
+                  待支持
+                </span>
+              )}
+            </div>
           </li>
         ))}
       </ul>
@@ -215,25 +233,17 @@ function ResourceNeedsList() {
   );
 }
 
-function NeedProvider({ need }: Readonly<{ need: ResolvedResourceNeed }>) {
-  if (need.providerEntry) {
-    const partner = need.providerEntry;
-    const inner = (
-      <>
-        <MiniVisual partner={partner} />
-        <span className="text-xs font-medium text-fd-foreground">{partner.name}</span>
-      </>
-    );
-    return partner.url ? (
-      <ActionLink href={partner.url} variant="text" className="mt-1">{inner}</ActionLink>
-    ) : (
-      <span className="mt-1 inline-flex items-center gap-1.5 px-0.5 py-0.5">{inner}</span>
-    );
-  }
-  return (
-    <span className="mt-1.5 inline-flex items-center rounded-full bg-teal-500/10 px-2 py-0.5 text-xs font-medium text-teal-700 dark:text-teal-300">
-      待支持
-    </span>
+function NeedProvider({ partner }: Readonly<{ partner: ResourcePartner }>) {
+  const inner = (
+    <>
+      <MiniVisual partner={partner} />
+      <span className="text-xs font-medium text-fd-foreground">{partner.name}</span>
+    </>
+  );
+  return partner.url ? (
+    <ActionLink href={partner.url} variant="text" icon={false}>{inner}</ActionLink>
+  ) : (
+    <span className="inline-flex items-center gap-1.5 px-0.5 py-0.5">{inner}</span>
   );
 }
 
@@ -299,24 +309,22 @@ export default function SponsorPage() {
 
   const companions = getCompanions();
   const strategic = getActiveStrategic();
-  const currentResources = getCurrentResourcePartners();
+  const needs = getResourceNeeds();
   const tiers = buildTiers(Math.max(getStrategicSeats() - strategic.length, 0));
-  const currentServer = currentResources.find((item) => item.need === '云服务器');
-  const currentToken = currentResources.find((item) => item.need === 'Token Plan 或额度');
+  const servers = needs.find((need) => need.id === 'demo-server')?.providers ?? [];
+  const tokens = needs.find((need) => need.id === 'model-credits')?.providers ?? [];
   const activeCount = companions.filter((companion) => companion.active).length;
 
   const activeSignals = [
     {
       icon: <Server className="size-4" aria-hidden />,
       label: '在线演示',
-      value: currentServer ? `${currentServer.name} 提供云服务器` : '等待资源伙伴加入',
+      value: servers.length ? `${servers.map((p) => p.name).join('、')} 提供云服务器` : '等待资源伙伴加入',
     },
     {
       icon: <Handshake className="size-4" aria-hidden />,
       label: '开发提效',
-      value: currentToken
-        ? `${currentToken.name} 提供 ${currentToken.detail ?? currentToken.need}`
-        : '等待资源伙伴加入',
+      value: tokens.map((p) => `${p.name} 提供 ${p.detail ?? p.need}`).join('；') || '等待资源伙伴加入',
     },
     {
       icon: <Users className="size-4" aria-hidden />,
@@ -402,7 +410,7 @@ export default function SponsorPage() {
                   </span>
                   <span className="min-w-0">
                     <span className="block text-xs text-fd-muted-foreground">{signal.label}</span>
-                    <span className="mt-0.5 block truncate text-sm font-medium text-fd-foreground">
+                    <span className="mt-0.5 block break-words text-sm font-medium text-fd-foreground">
                       {signal.value}
                     </span>
                   </span>
