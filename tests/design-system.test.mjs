@@ -160,6 +160,18 @@ test('all primary site pages export the same standard shell and declared title v
   }
 });
 
+test('site navigation opens the public version plan without exporting a local page or assets', () => {
+  for (const file of ['plan', 'plan.html', 'board', 'board.html']) assert.ok(!existsSync(join(root, 'out', file)));
+  for (const page of ['index.html', 'blog.html', 'team.html', 'users.html', 'sponsor.html', 'timeline.html', 'demo.html']) {
+    const html = exported(page);
+    const tag = openingTag(html, 'a', 'href="https://continew.top/plan"');
+    assert.equal(attribute(tag, 'target'), '_blank');
+    assert.match(attribute(tag, 'rel'), /\bnoopener\b/);
+    assert.match(attribute(tag, 'rel'), /\bnoreferrer\b/);
+    assert.ok(html.includes(`${tag}版本计划`));
+  }
+});
+
 test('home mobile navigation keeps one typography contract without changing docs or desktop navigation', () => {
   const css = require('postcss').parse(readFileSync(join(root, 'app/global.css'), 'utf8'));
   const rules = new Map();

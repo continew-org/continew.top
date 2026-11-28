@@ -3,6 +3,9 @@ description: 对官网或文档站的功能/体验建议
 title: "[Feat] "
 labels: [enhancement]
 body:
+  - type: markdown
+    attributes:
+      value: 本模板用于官网和文档站建议。若建议涉及 Admin、Starter 或 App，可先查看[版本计划](https://continew.top/plan)是否已排期，再到对应项目提交。
   - type: textarea
     id: scenario
     attributes:

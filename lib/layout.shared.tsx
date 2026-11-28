@@ -56,6 +56,13 @@ export function baseOptions(
         url: '/blog',
         on: options?.docs ? 'nav' : 'all',
       },
+      {
+        text: <>版本计划<span className="sr-only">（在新窗口打开）</span></>,
+        url: 'https://continew.top/plan',
+        // 同源但不由 Next 路由，走原生导航，不预取官网的 RSC 数据。
+        external: true,
+        on: options?.docs ? 'nav' : 'all',
+      },
       /*
        * 「赞助」带一个心形图标：在纯文字导航里形成视觉重点，提示这是「支持我们」的入口。
        * 内置导航项在桌面端不渲染文字链接的 icon，故自建，详见 components/nav-sponsor-link.tsx。
@@ -84,7 +91,7 @@ export function baseOptions(
        *
        * 【因此这类项不能声明 `on`】
        * 侧栏图标区读的是 menuItems；声明 `on: 'nav'` 会让图标无法进入该区域。
-       * 上面四个导航项只属于站点导航，这些图标项则属于文档侧栏。
+       * 上面的文字导航项只属于站点导航，这些图标项则属于文档侧栏。
        */
       ...(options?.docs
         ? [

@@ -9,9 +9,14 @@ const root = resolve(process.argv[2] ?? 'out');
 if (root !== workingDir && !root.startsWith(`${workingDir}${sep}`)) {
   throw new Error(`Refusing to operate outside the working directory: ${process.argv[2]}`);
 }
-const files = (await readdir(root, { recursive: true, withFileTypes: true })).filter((entry) =>
-  entry.isFile(),
-);
+const entries = await readdir(root, { recursive: true, withFileTypes: true });
+// /plan 是 Hub 的公开入口，/board/ 是其资源目录；两者都不由官网导出。
+if (entries.some((entry) => entry.parentPath === root && ['plan', 'plan.html', 'board', 'board.html'].includes(entry.name))) {
+  throw new Error('The Hub board must not be present in the static export.');
+}
+const files = entries.filter((entry) => entry.isFile());
+const siteOrigin = 'https://continew.top';
+const publicPlanUrl = `${siteOrigin}/plan`;
 const htmlFiles = files
   .filter((entry) => extname(entry.name) === '.html')
   .map((entry) => join(entry.parentPath, entry.name));
@@ -64,13 +69,15 @@ for (const { source, href } of links) {
 
   let url;
   try {
-    url = new URL(href, `https://continew.top${source}`);
+    url = new URL(href, `${siteOrigin}${source}`);
   } catch {
     errors.push(`${source}: invalid URL ${JSON.stringify(href)}`);
     continue;
   }
-  if (url.origin !== 'https://continew.top') continue;
+  if (url.origin !== siteOrigin) continue;
   if (url.pathname.startsWith('/_next/')) continue;
+  // 先按完整 URL 精确匹配，不为同前缀路径、其他查询或未经验证的锚点放行。
+  if (url.href === publicPlanUrl) continue;
 
   const path = decodeURIComponent(url.pathname).replace(/\/$/, '') || '/';
   if (!routeFiles.has(path)) {

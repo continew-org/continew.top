@@ -15,7 +15,7 @@
     "types:check": "next typegen && tsc --noEmit",
     "lint": "eslint",
     "links:check": "node scripts/check-internal-links.mjs out",
-    "ui:check": "node --test tests/design-system.test.mjs tests/docs-versioning.test.mjs"
+    "ui:check": "node --test tests/design-system.test.mjs tests/docs-versioning.test.mjs tests/internal-links.test.mjs"
   },
   "dependencies": {
     "fumadocs-core": "catalog:",

@@ -3,6 +3,7 @@
 <p>
   <a href="https://continew.top">官网</a> ·
   <a href="https://continew.top/docs">文档</a> ·
+  <a href="https://continew.top/plan">版本计划</a> ·
   <a href="https://github.com/continew-org">GitHub 组织</a>
 </p>
 
@@ -73,6 +74,10 @@ pnpm types:check  # TypeScript 类型检查
 - 仅需配置一个 Secret：`SERVER_PATH`（Nginx 站点根目录，如 `/root/continew/nginx/html`）。
 
 > 前提：部署机已注册为本仓库的 self-hosted runner（与 admin / admin-ui 共用同一台即可）。
+
+### 版本计划入口
+
+官网导航链接到 [版本计划](https://continew.top/plan)，由网关交给 Hub 提供。本站不生成 `/plan` 页面，也不把 Hub 的 `/board/` 资源复制到官网静态目录。`pnpm links:check` 仅对 `/plan` 这个精确地址免查本地文件，不豁免子路径、查询或锚点。
 
 ## 贡献
 
