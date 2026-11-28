@@ -16,7 +16,9 @@ if (entries.some((entry) => entry.parentPath === root && ['plan', 'plan.html', '
 }
 const files = entries.filter((entry) => entry.isFile());
 const siteOrigin = 'https://continew.top';
-const publicPlanUrl = `${siteOrigin}/plan`;
+const planUrl = `${siteOrigin}/plan`;
+const publicPlanUrls = new Set([planUrl, ...['continew-admin', 'continew-starter', 'continew-app']
+  .map((project) => `${planUrl}?project=${project}`)]);
 const htmlFiles = files
   .filter((entry) => extname(entry.name) === '.html')
   .map((entry) => join(entry.parentPath, entry.name));
@@ -77,7 +79,7 @@ for (const { source, href } of links) {
   if (url.origin !== siteOrigin) continue;
   if (url.pathname.startsWith('/_next/')) continue;
   // 先按完整 URL 精确匹配，不为同前缀路径、其他查询或未经验证的锚点放行。
-  if (url.href === publicPlanUrl) continue;
+  if (publicPlanUrls.has(url.href)) continue;
 
   const path = decodeURIComponent(url.pathname).replace(/\/$/, '') || '/';
   if (!routeFiles.has(path)) {

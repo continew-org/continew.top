@@ -77,7 +77,7 @@ pnpm types:check  # TypeScript 类型检查
 
 ### 版本计划入口
 
-官网导航链接到 [版本计划](https://continew.top/plan)，由网关交给 Hub 提供。本站不生成 `/plan` 页面，也不把 Hub 的 `/board/` 资源复制到官网静态目录。`pnpm links:check` 仅对 `/plan` 这个精确地址免查本地文件，不豁免子路径、查询或锚点。
+官网顶栏的「计划」打开 [版本计划](https://continew.top/plan)。各项目文档可用 `?project=continew-admin`、`?project=continew-starter` 或 `?project=continew-app` 直达本项目，不固定版本号。页面与 `/board/` 资源由 Hub 提供，不随官网静态导出；`pnpm links:check` 只放行上述四个精确地址。
 
 ## 贡献
 

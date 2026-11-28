@@ -168,7 +168,8 @@ test('site navigation opens the public version plan without exporting a local pa
     assert.equal(attribute(tag, 'target'), '_blank');
     assert.match(attribute(tag, 'rel'), /\bnoopener\b/);
     assert.match(attribute(tag, 'rel'), /\bnoreferrer\b/);
-    assert.ok(html.includes(`${tag}版本计划`));
+    assert.ok(html.includes(`${tag}计划<span`));
+    assert.ok(html.indexOf(tag) < html.indexOf(openingTag(html, 'a', 'href="/blog"')));
   }
 });
 

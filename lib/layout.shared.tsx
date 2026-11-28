@@ -37,7 +37,7 @@ export function baseOptions(
      *   on: 'menu' → 只进入文档侧栏
      *   不写      → 两处都进（默认分支同时进入 navItems 和 menuItems）
      * 而 docs 布局的侧栏会把 menuItems 渲染在**文档树上方**，
-     * 所以不声明就会变成：顶栏一排「文档/博客/赞助/关于」，侧栏再来一遍，
+     * 所以不声明就会变成：顶栏一排「文档/计划/博客/支持/关于」，侧栏再来一遍，
      * 文档树被压到下面——这正是 Fumadocs 官网侧栏比我们干净的原因。
      *
      * 声明归属后顶栏照旧，侧栏只剩文档树。
@@ -52,15 +52,15 @@ export function baseOptions(
         on: options?.docs ? 'nav' : 'all',
       },
       {
-        text: '博客',
-        url: '/blog',
-        on: options?.docs ? 'nav' : 'all',
-      },
-      {
-        text: <>版本计划<span className="sr-only">（在新窗口打开）</span></>,
+        text: <>计划<span className="sr-only">（在新窗口打开）</span></>,
         url: 'https://continew.top/plan',
         // 同源但不由 Next 路由，走原生导航，不预取官网的 RSC 数据。
         external: true,
+        on: options?.docs ? 'nav' : 'all',
+      },
+      {
+        text: '博客',
+        url: '/blog',
         on: options?.docs ? 'nav' : 'all',
       },
       /*
