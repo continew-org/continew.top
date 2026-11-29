@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, parse as parsePath } from 'node:path';
@@ -12,6 +12,7 @@ import { checkSite } from '../scripts/check-deploy-site.mjs';
 
 const suiteDir = mkdtempSync(join(process.env.RUNNER_TEMP || tmpdir(), 'continew-deploy-tests-'));
 const docsScript = fileURLToPath(new URL('../scripts/deploy-docs.sh', import.meta.url)).replaceAll('\\', '/');
+const siteChecker = 'scripts/check-deploy-site.mjs';
 const site = 'a'.repeat(40);
 const commit = 'b'.repeat(40);
 
@@ -160,6 +161,21 @@ test('Git 清单缺文件或唯一缓存被截断时，不安装半份文档也�
   assert.equal(readFileSync(f.pending, 'utf8'), `@site=${site}\n`);
 });
 
+test('探测同名分支优先于标签，附注标签取提交，ls-remote 的失败状态穿过管道', () => {
+  const result = shell(sandbox(), `
+    git() {
+      [[ $* == 'ls-remote --exit-code origin refs/heads/release refs/tags/release refs/tags/release^{}' ]] || return 2
+      printf '%s\\n' "$refs"; return "$status"
+    }
+    status=0
+    refs='tag refs/tags/release'; remote_head origin release
+    refs+=$'\\npeeled refs/tags/release^{}'; remote_head origin release
+    refs+=$'\\nbranch refs/heads/release'; remote_head origin release
+    status=19; remote_head origin release`);
+  assert.deepEqual(result.stdout.trim().split(/\r?\n/u), ['tag', 'peeled', 'branch', 'branch']);
+  assert.equal(result.status, 19, result.stderr);
+});
+
 test('只有官网和全部远端 SHA 都与成功基线一致才跳过；旧格式和探测失败均重建', () => {
   const f = sandbox();
   const probe = (mode, sha) => {
@@ -251,6 +267,8 @@ test('定时探测以外每次都组装；门禁、一次构建、同步、自�
     assert.ok(!step['continue-on-error']);
   }
   const runs = gated.map(step => step.run).join('\n');
+  assert.deepEqual(runs.split('\n').filter(line => line.startsWith(`node ${siteChecker} `)),
+    ['export', 'destination', 'published'].map(mode => `node ${siteChecker} ${mode}`));
   let previous = -1;
   for (const gate of ['deploy-docs.sh assemble', 'pnpm install --frozen-lockfile && pnpm lint && pnpm types:check', 'pnpm build',
     'REQUIRE_DOCS_SNAPSHOTS=1', 'pnpm ui:check && pnpm links:check', 'check-deploy-site.mjs export', 'check-deploy-site.mjs destination',
@@ -273,9 +291,12 @@ test('同样缺少 Admin、Starter 归档：发布的 UI 门禁两项都失败�
   }
 });
 
+const stylesheet = '<link href="/_next/static/base%20theme.css?v=1&amp;x=2">';
+
 // 所有路径都在本次新建的隔离目录，缺失场景通过不生成文件表达，不删除或接触已有产物。
 function makeSite(root, {
   omit, sitemap = 'sitemap.xml', edition = 'one',
+  homeResources = `${stylesheet}<script src='/_next/static/home.js?rev=1#main'></script>`,
   homeMarkup = '<main><div class="relative cn-stagger-hero-visual mx-auto"></div></main>',
 } = {}) {
   function put(name, value) {
@@ -284,11 +305,11 @@ function makeSite(root, {
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, value);
   }
-  const page = `<title>${appName} - ${edition}</title><link href="/_next/static/base%20theme.css?v=1&amp;x=2">`;
-  put('index.html', `${page}<script src='/_next/static/home.js?rev=1#main'></script>${homeMarkup}`);
+  const title = `<title>${appName} - ${edition}</title>`;
+  put('index.html', `${title}${homeResources}${homeMarkup}`);
   put('robots.txt', `User-Agent: *\nSitemap: ${siteUrl}/${sitemap}\n`);
   for (const { dir } of getSourceTargets()) {
-    put(`docs/${dir}.html`, `${page}<script src="/_next/static/guide.js"></script>`);
+    put(`docs/${dir}.html`, `${title}${stylesheet}<script src="/_next/static/guide.js"></script>`);
   }
   for (const asset of ['base theme.css', 'home.js', 'guide.js']) put(`_next/static/${asset}`, 'asset');
   return root;
@@ -308,9 +329,37 @@ test('首页和代表文档按真实 JS/CSS 引用验收；丢页面、文档专
   assert.throws(() => checkSite('published', previous, complete), /与本次导出不一致/);
 });
 
+test('按 HTML 节点读取 class 与四类资源属性，解析相对 URL、实体及带引号的大于号', () => {
+  const root = makeSite(mkdtempSync(join(suiteDir, 'elements-')), {
+    homeMarkup: '<main><DIV CLASS="relative\tcn-stagger-hero-visual"></DIV></main>',
+    homeResources: `<link data-label="theme > base" HREF="_next/static/base%20theme.css?rev=2#theme">
+      <script SRC=_next/static/home.js></script><img src="/_next/static/cover&amp;art.png">
+      <video><source src="${siteUrl}/_next/static/intro.webm"></video>`,
+  });
+  for (const name of ['cover&art.png', 'intro.webm']) writeFileSync(join(root, '_next', 'static', name), 'media');
+  assert.match(checkSite('export', root), /5 个引用/);
+});
+
+test('每页须有同源 Next 静态引用，注释及模板不计；目录、越界引用和空资源均不通过', () => {
+  const fresh = () => mkdtempSync(join(suiteDir, 'resources-'));
+  const examples = '<!-- <link href="/_next/static/demo.css"> --><template><img src="/_next/static/sample.png"></template>';
+  for (const [homeResources, error] of [
+    [examples + '<img src="https://example.org/_next/static/logo.png">', /页面未引用/],
+    ['<link href="/_next/static/">', /无效的 Next 资源路径/],
+    ['<img src="/_next/../logo.svg">', /Next 资源路径越界/],
+  ]) {
+    const root = makeSite(fresh(), { homeResources });
+    assert.throws(() => checkSite('export', root), error);
+  }
+  const empty = makeSite(fresh(), { omit: '_next/static/guide.js' });
+  writeFileSync(join(empty, '_next/static/guide.js'), '');
+  assert.throws(() => checkSite('export', empty), /为空的 Next 资源.*guide\.js/);
+});
+
 test('三个阶段都拒绝同标题的空壳、Next 404 和只有品牌布局的非首页', () => {
   const decoys = [
     '',
+    '<template><div class="cn-stagger-hero-visual"></div></template>',
     '<meta name="robots" content="noindex"/><h1 class="next-error-h1">404</h1><h2>This page could not be found.</h2>',
     '<main id="nd-home-layout"><h1>官方博客</h1><div class="cn-stagger-hero-visual-preview"></div></main>',
     '<script>const markup = \'<div class="cn-stagger-hero-visual"></div>\';</script><!-- <div class="cn-stagger-hero-visual"> -->',
@@ -369,35 +418,87 @@ test('目标守卫拒绝根、工作区、符号链接及其父路径；不要�
   assert.throws(() => checkSite('destination', join(link, 'docs')), /符号链接/);
   symlinkSync(join(parent, 'old site', 'docs'), join(old, 'alias-docs'), 'junction');
   assert.throws(() => checkSite('destination', old), /符号链接/);
+  assert.throws(() => checkSite('published', makeSite(join(parent, 'published')), old), /符号链接/);
 });
 
-test('运行发布步骤：错误目标到不了 rsync；正确目标带空格仍是单一参数，stats 和权限受保护', () => {
+function makeCheckout(options) {
   const checkout = mkdtempSync(join(suiteDir, 'checkout-'));
-  makeSite(join(checkout, 'out'));
-  const step = job.steps.find(item => item.run?.includes('rsync '));
-  assert.equal(step.env.SERVER_PATH, '${{ secrets.SERVER_PATH }}');
-  const inspect = fileURLToPath(new URL('../scripts/check-deploy-site.mjs', import.meta.url)).replaceAll('\\', '/');
-  const prefix = `PATH=/dev/null
-    node() { [[ $1 == scripts/check-deploy-site.mjs ]] || return 2; shift; "$NODE_BIN" "$INSPECT" "$@"; }
-    rsync() { printf '%s\\n' 'SYNC-ARGS' "$@"; }`;
-  function dryCopy(path) {
-    return spawnSync('bash', ['--noprofile', '--norc', '-s'], {
-      cwd: checkout, encoding: 'utf8', input: `${prefix}\n${step.run}`,
-      env: { PATH: process.env.PATH, SERVER_PATH: path, NODE_BIN: process.execPath.replaceAll('\\', '/'), INSPECT: inspect },
-    });
+  mkdirSync(join(checkout, 'scripts'));
+  copyFileSync(new URL(`../${siteChecker}`, import.meta.url), join(checkout, siteChecker));
+  for (const dir of ['lib', 'node_modules']) {
+    symlinkSync(fileURLToPath(new URL(`../${dir}`, import.meta.url)), join(checkout, dir), 'junction');
   }
+  makeSite(join(checkout, 'out'), options);
+  return checkout;
+}
+
+test('CLI 只接受一个模式：不能指定导出、目标或参考目录；切换 cwd 不改变检出根', () => {
+  const checkout = makeCheckout();
+  const existing = makeSite(mkdtempSync(join(suiteDir, 'cli-site-')));
+  const run = (args, destination = existing) => spawnSync(process.execPath, [join(checkout, siteChecker), ...args], {
+    cwd: suiteDir, encoding: 'utf8', env: { PATH: process.env.PATH, SERVER_PATH: destination },
+  });
+  for (const args of [[], ['unknown'], [existing], ['export', existing], ['destination', existing], ['published', existing, existing]]) {
+    const result = run(args);
+    assert.equal(result.status, 1, result.stderr);
+    assert.match(result.stderr, /::error::用法/);
+  }
+  const fromOtherCwd = run(['export'], '');
+  assert.equal(fromOtherCwd.status, 0, fromOtherCwd.stderr);
+  assert.match(fromOtherCwd.stdout, /3 个引用/);
+  const overlap = run(['destination'], join(checkout, 'out'));
+  assert.equal(overlap.status, 1, overlap.stderr);
+  assert.match(overlap.stderr, /工作区不能重叠/);
+});
+
+function runSiteStep(checkout, step, destination) {
+  // 原样执行工作流的 Node 命令；唯一可用的外部程序是真实 Node，rsync 只记录参数。
+  const prefix = `node_bin=$(type -P node) || exit 2
+    PATH=/dev/null
+    hash -p "$node_bin" node
+    rsync() { printf '%s\\n' 'SYNC-ARGS' "$@"; }`;
+  return spawnSync('bash', ['--noprofile', '--norc', '-s'], {
+    cwd: checkout, encoding: 'utf8', input: `${prefix}\n${step.run}`,
+    env: { PATH: process.env.PATH, SERVER_PATH: destination },
+  });
+}
+
+test('运行发布步骤：错误目标或产物到不了 rsync；正确目标带空格仍是单一参数，stats 和权限受保护', () => {
+  const checkout = makeCheckout();
+  const step = job.steps.find(item => item.run?.includes('rsync '));
+  assert.deepEqual(step.env, { SERVER_PATH: '${{ secrets.SERVER_PATH }}' });
   const wrong = makeSite(mkdtempSync(join(suiteDir, 'other-')), { sitemap: 'elsewhere.xml' });
   for (const invalid of ['', wrong]) {
-    const result = dryCopy(invalid);
-    assert.notEqual(result.status, 0, result.stdout);
+    const result = runSiteStep(checkout, step, invalid);
+    assert.equal(result.status, 1, result.stderr);
     assert.doesNotMatch(result.stdout, /SYNC-ARGS/);
     assert.match(result.stderr, /::error::/);
   }
   const valid = makeSite(mkdtempSync(join(suiteDir, 'existing site-'))).replaceAll('\\', '/');
-  const clean = dryCopy(valid);
+  const incomplete = runSiteStep(makeCheckout({ omit: '_next/static/guide.js' }), step, valid);
+  assert.equal(incomplete.status, 1, incomplete.stderr);
+  assert.match(incomplete.stderr, /缺少或为空的 Next 资源/);
+  assert.doesNotMatch(incomplete.stdout, /SYNC-ARGS/);
+  const clean = runSiteStep(checkout, step, valid);
   assert.equal(clean.status, 0, clean.stderr);
   const args = clean.stdout.trim().split(/SYNC-ARGS\r?\n/u)[1].split(/\r?\n/u);
   assert.deepEqual(args.slice(-3), ['--', 'out/', `${valid}/`]);
   for (const flag of ['--delete-delay', '--chmod=D755,F644', '--exclude=/stats.json', '--exclude=/stats.json.tmp']) assert.ok(args.includes(flag));
   assert.ok(!args.includes('--delete-excluded'));
+});
+
+test('运行发布后自检步骤：参考目录固定为本次 out，首页一致但文档陈旧也失败', () => {
+  const checkout = makeCheckout();
+  const step = job.steps.find(item => item.run?.includes(`${siteChecker} published`));
+  assert.deepEqual(step.env, { SERVER_PATH: '${{ secrets.SERVER_PATH }}' });
+  const fresh = () => mkdtempSync(join(suiteDir, 'published-'));
+  const valid = runSiteStep(checkout, step, makeSite(fresh()));
+  assert.equal(valid.status, 0, valid.stderr);
+  assert.match(valid.stdout, /3 个引用/);
+  const doc = `${currentDocsUrl.slice(1)}.html`;
+  const stale = makeSite(fresh(), { omit: doc });
+  writeFileSync(join(stale, doc), `<title>${appName} - previous</title>${stylesheet}`);
+  const rejected = runSiteStep(checkout, step, stale);
+  assert.equal(rejected.status, 1, rejected.stderr);
+  assert.match(rejected.stderr, /已发布页面与本次导出不一致/);
 });

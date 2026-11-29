@@ -84,8 +84,8 @@ jobs:
           SERVER_PATH: ${{ secrets.SERVER_PATH }}
         run: |
           set -euo pipefail
-          node scripts/check-deploy-site.mjs export "$PWD/out"
-          node scripts/check-deploy-site.mjs destination "$SERVER_PATH"
+          node scripts/check-deploy-site.mjs export
+          node scripts/check-deploy-site.mjs destination
           # cron 独占 stats.json 及其原子写入的临时文件。只同步普通文件和目录，不复制所有者。
           rsync -rpt --delay-updates --delete-delay --chmod=D755,F644 \
             --exclude='/stats.json' --exclude='/stats.json.tmp' -- out/ "$SERVER_PATH/"
@@ -94,7 +94,7 @@ jobs:
         if: steps.docs_check.outputs.changed != 'false'
         env:
           SERVER_PATH: ${{ secrets.SERVER_PATH }}
-        run: node scripts/check-deploy-site.mjs published "$SERVER_PATH" "$PWD/out"
+        run: node scripts/check-deploy-site.mjs published
 
       - name: 记录实际上线的官网和文档 SHA
         if: steps.docs_check.outputs.changed != 'false'

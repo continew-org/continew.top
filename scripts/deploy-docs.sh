@@ -4,8 +4,9 @@ set -euo pipefail
 
 # clone --branch 对分支优先；对附注标签比对解引用后的提交，而不是标签对象。
 remote_head() {
-  git ls-remote --exit-code "$1" "refs/heads/$2" "refs/tags/$2" "refs/tags/$2^{}" |
-    awk -v head="refs/heads/$2" -v tag="refs/tags/$2" '
+  local url=$1 ref=$2
+  git ls-remote --exit-code "$url" "refs/heads/$ref" "refs/tags/$ref" "refs/tags/$ref^{}" |
+    awk -v head="refs/heads/$ref" -v tag="refs/tags/$ref" '
       $2 == head { h=$1 } $2 == tag { t=$1 } $2 == tag "^{}" { p=$1 }
       END { print h ? h : (p ? p : t) }'
 }

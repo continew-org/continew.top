@@ -71,7 +71,8 @@ pnpm types:check  # TypeScript 类型检查
 采用 **GitHub Actions** 自动部署（见 [.github/workflows/deploy.yml](.github/workflows/deploy.yml)），与 continew-admin-ui 同一套模式——**self-hosted runner 与部署机同机**，构建产物经本机 `rsync` 落到 Nginx 站点目录，无跨机 SSH、无密码/密钥：
 
 - 推送到 `main`、手动运行或收到预留的 `docs-updated` 事件时构建；定时任务每 12 小时比对实际上线的官网与文档 SHA，全部一致才跳过。文档拉取重试后仍失败，仅在有完整快照时沿用并告警，下次定时任务继续重试。
-- 必配 Secret `SERVER_PATH`：已有官网目录的绝对路径，不能用空目录或其他站点初始化。完整站点通过 UI、归档快照和链接检查后才同步；发布后验证首页、代表性文档及其静态资源，再更新基线。`stats.json` 仍由部署机定时任务独立维护。
+- 发布校验器只接受 `export`、`destination`、`published` 三种模式之一，不接受路径参数。导出与发布后比对固定使用本次检出的 `out/`；发布目标只取自发布步骤注入的 Secret `SERVER_PATH`，必须是已有官网目录的本机绝对路径，不能用空目录或其他站点初始化。
+- 同一份导出通过 UI、归档快照和链接检查后才同步；发布后比对首页、代表性文档并验证其引用的 Next 静态资源，再更新基线。`stats.json` 仍由部署机定时任务独立维护。
 - 可选 Secret `ACTIVITY_TOKEN` 只在可信构建步骤用于 Star 趋势统计，不传入依赖安装。
 
 > 前提：部署机已注册为本仓库的 self-hosted runner（与 admin / admin-ui 共用同一台即可）。

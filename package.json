@@ -37,6 +37,7 @@
     "@types/react-dom": "catalog:",
     "eslint": "^9.39.4",
     "eslint-config-next": "catalog:",
+    "parse5": "catalog:",
     "postcss": "^8.5.28",
     "tailwindcss": "^4.3.3",
     "typescript": "catalog:",

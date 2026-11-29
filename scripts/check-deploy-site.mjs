@@ -1,8 +1,11 @@
 import { lstatSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
 import { dirname, isAbsolute, join, parse, relative, resolve, sep } from 'node:path';
+import { parse as parseHtml } from 'parse5';
 import { sourceUnits } from '../lib/docs-sections.ts';
 import { appName, currentDocsUrl, docsRoute, siteUrl } from '../lib/shared.ts';
 
+const checkout = dirname(import.meta.dirname);
+const usage = '用法：check-deploy-site.mjs destination|export|published（只接受一个模式，不接受路径参数）';
 const routes = new Set(['/', currentDocsUrl, ...sourceUnits.filter(({ version }) => version?.archived)
   .map(({ dir }) => `${docsRoute}/${dir}`)]);
 
@@ -15,8 +18,7 @@ function siteRoot(input, destination) {
     throw new Error('拒绝根目录、不存在的目录或经由符号链接的目录');
   }
   if (destination) {
-    const workspace = realpathSync('.');
-    if (root === workspace || root.startsWith(workspace + sep) || workspace.startsWith(root + sep)) {
+    if (root === checkout || root.startsWith(checkout + sep) || checkout.startsWith(root + sep)) {
       throw new Error('发布目录与检出工作区不能重叠');
     }
     // 另一份 checkout 不一定在 cwd 下；worktree 的 .git 也可能只是指针文件。
@@ -43,46 +45,76 @@ function checkTree(dir) {
   }
 }
 
-/**
- * Next 的 404 与首页共用标题。只认现有首页主视觉的 class，不认内联脚本、样式或注释中的标签。
- * @param {string} html Next 导出的 HTML。
- * @returns {boolean} 是否找到首页主视觉容器。
- */
-function hasHomeHero(html) {
-  const markup = html.replace(/<!--.*?-->|<(script|style)\b[^>]*>.*?<\/\1\s*>/gisu, '');
-  const tags = /<[a-z][\w:-]*(?:[^<>"']|"[^"]*"|'[^']*')*>/giu;
-  for (const [tag] of markup.matchAll(tags)) {
-    if (!/^<div\s/iu.test(tag)) continue;
-    for (const [, name, quoted, singleQuoted] of tag.matchAll(/\s+([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/gu)) {
-      if (name === 'class' && (quoted ?? singleQuoted).split(/\s+/u).includes('cn-stagger-hero-visual')) return true;
-    }
+// 只遍历文档中的元素：注释、脚本和属性里的标签文本，以及未挂载的 template 内容都不算。
+function* htmlElements(parent) {
+  for (const child of parent.childNodes) {
+    if (!child.tagName) continue;
+    if (child.namespaceURI === 'http://www.w3.org/1999/xhtml') yield child;
+    yield* htmlElements(child);
   }
-  return false;
 }
 
-// Next 静态导出使用带引号的 src/href；按页面 URL 解析，查询串和锚点不参与文件名。
-function nextAssets(html, route) {
-  const assets = new Set();
-  const base = new URL(route, siteUrl);
-  for (const [tag] of html.matchAll(/<(?:script|link|img|source)\b[^>]*>/giu)) {
-    for (const match of tag.matchAll(/\s(?:src|href)\s*=\s*(?:"([^"]+)"|'([^']+)')/giu)) {
-      const ref = (match[1] ?? match[2]).replaceAll('&amp;', '&');
-      const url = new URL(ref, base);
-      if (url.origin !== base.origin) continue;
-      const rawPath = ref.split(/[?#]/u, 1)[0];
-      if (!url.pathname.startsWith('/_next/')) {
-        if (/(?:^|[/\\])_next[/\\]/u.test(rawPath)) throw new Error(`${route}: Next 资源路径越界`);
-        continue;
-      }
-      const parts = url.pathname.slice(1).split('/').map(decodeURIComponent);
-      if (rawPath.includes('\\') || parts.some(p => !p || p === '.' || p === '..' || p.includes('\0') || /[/\\:]/u.test(p))) {
-        throw new Error(`${route}: 无效的 Next 资源路径`);
-      }
-      assets.add(parts.join('/'));
+const resourceAttribute = new Map([['script', 'src'], ['link', 'href'], ['img', 'src'], ['source', 'src']]);
+function attribute(node, name) {
+  return node.attrs.find(attr => attr.name === name)?.value;
+}
+
+function parsePage(html) {
+  let title = null;
+  let hasHero = false;
+  const references = [];
+  for (const node of htmlElements(parseHtml(html))) {
+    if (node.tagName === 'title' && node.parentNode.tagName === 'head') {
+      title ??= node.childNodes.map(text => text.value).join('');
     }
+    if (node.tagName === 'div' && attribute(node, 'class')?.split(/[ \t\n\f\r]+/u).includes('cn-stagger-hero-visual')) hasHero = true;
+    const name = resourceAttribute.get(node.tagName);
+    const ref = name && attribute(node, name);
+    if (ref) references.push(ref);
   }
-  if (![...assets].some(asset => asset.startsWith('_next/static/'))) throw new Error(`${route}: 页面未引用 Next 静态资源`);
-  return assets;
+  return { html, title, hasHero, references };
+}
+
+// 按页面 URL 解析；只将同源、可安全作为本地路径段的 Next 资源交给文件系统。
+function nextAssetPath(ref, base) {
+  const url = new URL(ref, base);
+  if (url.origin !== base.origin) return;
+  const rawPath = ref.split(/[?#]/u, 1)[0];
+  if (!url.pathname.startsWith('/_next/')) {
+    if (/(?:^|[/\\])_next[/\\]/u.test(rawPath)) throw new Error(`${base.pathname}: Next 资源路径越界`);
+    return;
+  }
+  const parts = url.pathname.slice(1).split('/').map(decodeURIComponent);
+  if (rawPath.includes('\\') || parts.some(p => !p || p === '.' || p === '..' || p.includes('\0') || /[/\\:]/u.test(p))) {
+    throw new Error(`${base.pathname}: 无效的 Next 资源路径`);
+  }
+  return parts.join('/');
+}
+
+function checkAssets(root, route, references, checked) {
+  const base = new URL(route, siteUrl);
+  let hasStatic = false;
+  for (const ref of references) {
+    const asset = nextAssetPath(ref, base);
+    if (!asset) continue;
+    hasStatic ||= asset.startsWith('_next/static/');
+    if (checked.has(asset)) continue;
+    const file = lstatSync(join(root, asset), { throwIfNoEntry: false });
+    if (!file?.isFile() || !file.size) throw new Error(`${route}: 缺少或为空的 Next 资源 /${asset}`);
+    checked.add(asset);
+  }
+  if (!hasStatic) throw new Error(`${route}: 页面未引用 Next 静态资源`);
+}
+
+function checkIdentity(root, { title, hasHero }) {
+  const robots = readPage(root, 'robots.txt');
+  if (!title?.includes(appName) || !robots.split(/\r?\n/u).some(line => line.trim() === `Sitemap: ${siteUrl}/sitemap.xml`)) {
+    throw new Error('首页标题或 robots.txt 的 Sitemap 与官网不符');
+  }
+  if (!hasHero) throw new Error('首页缺少官网主视觉标记');
+  for (const dir of ['docs', '_next', '_next/static']) {
+    if (!lstatSync(join(root, dir), { throwIfNoEntry: false })?.isDirectory()) throw new Error(`缺少真实目录 ${dir}`);
+  }
 }
 
 /**
@@ -93,42 +125,43 @@ function nextAssets(html, route) {
  * @returns {string} 校验摘要。
  */
 export function checkSite(mode, input, reference) {
-  if (!['destination', 'export', 'published'].includes(mode)) throw new Error('请选择 destination、export 或 published');
+  if (!['destination', 'export', 'published'].includes(mode)) throw new Error(usage);
   const root = siteRoot(input, mode !== 'export');
-  const home = readPage(root, 'index.html');
-  const robots = readPage(root, 'robots.txt');
-  if (!home.match(/<title>([^<]+)<\/title>/iu)?.[1].includes(appName) ||
-      !robots.split(/\r?\n/u).some(line => line.trim() === `Sitemap: ${siteUrl}/sitemap.xml`)) {
-    throw new Error('首页标题或 robots.txt 的 Sitemap 与官网不符');
-  }
-  if (!hasHomeHero(home)) throw new Error('首页缺少官网主视觉标记');
-  for (const dir of ['docs', '_next', '_next/static']) {
-    if (!lstatSync(join(root, dir), { throwIfNoEntry: false })?.isDirectory()) throw new Error(`缺少真实目录 ${dir}`);
-  }
+  const home = parsePage(readPage(root, 'index.html'));
+  checkIdentity(root, home);
   checkTree(root);
   if (mode === 'destination') return '已确认是既有官网目录';
 
   const expected = mode === 'published' ? siteRoot(reference, false) : undefined;
+  if (expected) checkTree(expected);
   const checked = new Set();
   for (const route of routes) {
     const name = route === '/' ? 'index.html' : `${route.slice(1)}.html`;
-    const html = route === '/' ? home : readPage(root, name);
-    if (expected && html !== readPage(expected, name)) throw new Error(`${route}: 已发布页面与本次导出不一致`);
-    for (const asset of nextAssets(html, route)) {
-      if (checked.has(asset)) continue;
-      const file = lstatSync(join(root, asset), { throwIfNoEntry: false });
-      if (!file?.isFile() || !file.size) throw new Error(`${route}: 缺少或为空的 Next 资源 /${asset}`);
-      checked.add(asset);
-    }
+    const page = route === '/' ? home : parsePage(readPage(root, name));
+    if (expected && page.html !== readPage(expected, name)) throw new Error(`${route}: 已发布页面与本次导出不一致`);
+    checkAssets(root, route, page.references, checked);
   }
   return `已验证 ${routes.size} 个页面、${checked.size} 个引用的 Next 静态资源`;
 }
 
+// CLI 只选择阶段。产物和对照物属于脚本所在检出；目标只由发布步骤的 Secret 指定。
+function checkRelease(args) {
+  if (args.length !== 1) throw new Error(usage);
+  const out = join(checkout, 'out');
+  switch (args[0]) {
+    case 'export': return checkSite('export', out);
+    case 'destination': return checkSite('destination', process.env.SERVER_PATH);
+    case 'published': return checkSite('published', process.env.SERVER_PATH, out);
+    default: throw new Error(usage);
+  }
+}
+
 if (import.meta.main) {
   try {
-    console.log(checkSite(process.argv[2], process.argv[3], process.argv[4]));
+    console.log(checkRelease(process.argv.slice(2)));
   } catch (error) {
-    console.error(`::error::${error.message}`);
+    const message = error.syscall ? `无法访问站点文件（${error.code}）` : error.message;
+    console.error(`::error::${message}`);
     process.exitCode = 1;
   }
 }
