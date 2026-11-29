@@ -1,6 +1,6 @@
 name: CI
 
-# 提交与 PR 的质量门禁：lint、类型检查、构建（各项目 docs/ 未同步时使用分区占位骨架）。
+# 提交与 PR 的质量门禁；各项目 docs/ 未同步时使用分区占位骨架。
 
 on:
   push:
@@ -10,12 +10,26 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: 检查工作流
+        # 不传文件名，actionlint 会扫描 .github/workflows/ 下的全部工作流。
+        run: >-
+          docker run --rm -v "$PWD:/repo:ro" -w /repo
+          rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
+          -shellcheck=
 
       - name: 安装 pnpm
         # 固定到 v4.3.0 提交，避免浮动标签被改写（Sonar githubactions:S7637）。
@@ -31,21 +45,19 @@ jobs:
       - name: 安装依赖
         run: pnpm install --frozen-lockfile
 
+      - name: 工作流契约测试
+        run: node --test tests/workflows.test.mjs tests/deploy.test.mjs
+
       - name: Lint
         run: pnpm lint
 
       - name: 类型检查
         run: pnpm types:check
 
-      # /timeline 的 Star 趋势在构建期读 GitHub 的 stargazers 接口，而该接口已被 GitHub
-      # 收紧为「仅仓库的 admin / collaborator 可读」：Actions 自动生成的 GITHUB_TOKEN 是
-      # 安装令牌，会稳定 403。真正生效的是 ACTIVITY_TOKEN（维护者的细粒度 PAT，仅「公开
-      # 仓库只读」）。未配置时构建照常通过，只是趋势图不渲染——绝不画一条不完整的曲线。
-      # 提交热力图、活跃贡献者与 Star 当前值读的接口不要求该权限，用 GITHUB_TOKEN 即可。
+      # 公开仓库统计只用本次运行的只读令牌；拿不到完整 Star 趋势时沿用站点的省略逻辑。
       - name: 构建
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          ACTIVITY_TOKEN: ${{ secrets.ACTIVITY_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: pnpm build
 
       - name: UI 契约检查
