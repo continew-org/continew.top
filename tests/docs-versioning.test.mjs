@@ -208,7 +208,8 @@ test('export contains both version routes and legacy static redirect when snapsh
   const dir = join(process.cwd(), 'out', 'docs', 'admin');
   try {
     await access(join(dir, '4.x.html'));
-  } catch {
+  } catch (error) {
+    if (error.code !== 'ENOENT' || process.env.REQUIRE_DOCS_SNAPSHOTS === '1') throw error;
     t.skip('requires an exported build with upstream Admin snapshots');
     return;
   }
@@ -227,7 +228,8 @@ test('export contains both starter versions and its legacy static redirect when 
   const dir = join(process.cwd(), 'out', 'docs', 'starter');
   try {
     await access(join(dir, '2.x.html'));
-  } catch {
+  } catch (error) {
+    if (error.code !== 'ENOENT' || process.env.REQUIRE_DOCS_SNAPSHOTS === '1') throw error;
     t.skip('requires an exported build with upstream Starter snapshots');
     return;
   }
