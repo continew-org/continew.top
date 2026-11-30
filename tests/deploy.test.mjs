@@ -257,15 +257,22 @@ test('本仓 main 的四种发布触发共用不取消的队列；只有同 SHA 
   }
 });
 
-test('定时探测以外每次都组装；门禁、一次构建、同步、自检、基线严格按顺序执行', () => {
+test('定时探测以外每次都组装；发布路径、门禁、一次构建、同步、自检、基线严格按顺序执行', () => {
   const probe = job.steps.findIndex(step => step.run?.includes('deploy-docs.sh probe'));
   assert.ok(probe > 0);
   assert.equal(job.steps[probe].if, "github.event_name == 'schedule'");
-  const gated = job.steps.slice(probe + 1);
+  // 收尾清理用 always()，不属于「有变更才跑」的门内步骤。
+  const cleanup = job.steps.findIndex(step => step.run?.includes('rm -rf -- \'$CHECKER_DIR\''));
+  assert.ok(cleanup > probe, '缺少部署机临时目录清理');
+  const gated = job.steps.slice(probe + 1, cleanup);
   for (const step of gated) {
     assert.equal(step.if, "steps.docs_check.outputs.changed != 'false'");
     assert.ok(!step['continue-on-error']);
   }
+  // 清理必须在失败时也执行，且不能误删空值。
+  const tail = job.steps.slice(cleanup);
+  assert.equal(tail.length, 1);
+  assert.equal(tail[0].if, "always() && steps.docs_check.outputs.changed != 'false' && env.CHECKER_DIR != ''");
   const runs = gated.map(step => step.run).join('\n');
   // export 在本地跑，destination/published 在部署机上就地跑。
   assert.deepEqual(runs.split('\n').filter(line => line.startsWith(`node ${siteChecker} `)),
@@ -274,13 +281,40 @@ test('定时探测以外每次都组装；门禁、一次构建、同步、自�
     assert.match(runs, new RegExp(`node ${siteChecker.replaceAll('.', '\\.')} ${mode}`));
   }
   let previous = -1;
-  for (const gate of ['deploy-docs.sh assemble', 'pnpm install --frozen-lockfile && pnpm lint && pnpm types:check', 'pnpm build',
+  for (const gate of ['DEPLOY_PATH 必须是 POSIX 绝对路径', 'deploy-docs.sh assemble',
+    'pnpm install --frozen-lockfile && pnpm lint && pnpm types:check', 'pnpm build',
     'REQUIRE_DOCS_SNAPSHOTS=1', 'pnpm ui:check && pnpm links:check', 'check-deploy-site.mjs export', 'check-deploy-site.mjs destination',
     'rsync -e "ssh -F $SSH_CONFIG" -rpt --delay-updates', 'check-deploy-site.mjs published', 'deploy-docs.sh record']) {
     const current = runs.indexOf(gate);
     assert.ok(current > previous, `缺失或顺序错误：${gate}`);
     previous = current;
   }
+});
+
+test('发布路径在动任何远端文件前被拒：非 POSIX 绝对路径、点段都不放行', () => {
+  const step = job.steps.find(item => item.run?.includes('DEPLOY_PATH 必须是 POSIX 绝对路径'));
+  assert.deepEqual(step.env, { SERVER_PATH: '${{ secrets.DEPLOY_PATH }}' });
+  // 与 runSiteStep 相同的替身：ssh/rsync 只记录，确保校验只读。
+  const run = value => spawnSync('bash', ['--noprofile', '--norc', '-s'], {
+    encoding: 'utf8', input: step.run, env: { PATH: process.env.PATH, SERVER_PATH: value },
+  });
+  // 事故原值：Git Bash 把 /mnt/... 改写成带盘符的形式。
+  for (const bad of ['', 'D:/Develop/Git/mnt/data/continew/nginx/html/doc', 'continew/nginx/html/doc',
+    '~/continew/nginx/html/doc', '/mnt/data/../etc', '/mnt/./data']) {
+    const result = run(bad);
+    assert.equal(result.status, 1, `${bad} 应被拒`);
+    assert.match(result.stderr, /::error::DEPLOY_PATH/);
+    assert.doesNotMatch(result.stdout, /通过/);
+  }
+  // 结尾多一个斜杠无害：下游各自拼 "path/" 时最多出现双斜杠，路径语义不变。
+  const trailing = run('/mnt/data/continew/nginx/html/doc/');
+  assert.equal(trailing.status, 0, trailing.stderr);
+  const ok = run('/mnt/data/continew/nginx/html/doc');
+  assert.equal(ok.status, 0, ok.stderr);
+  assert.match(ok.stdout, /形态校验通过/);
+  // 取值本身不进日志：判定失败时只说明形态，不回显 secret。
+  const leak = run('D:/secret-looking-value');
+  assert.doesNotMatch(leak.stdout + leak.stderr, /secret-looking-value/);
 });
 
 test('同样缺少 Admin、Starter 归档：发布的 UI 门禁两项都失败，普通骨架 CI 仍允许跳过', () => {
