@@ -136,9 +136,17 @@ jobs:
           mkdir -p "$bundle/scripts" "$bundle/lib" "$bundle/node_modules"
           cp scripts/check-deploy-site.mjs "$bundle/scripts/"
           cp lib/docs-sections.ts lib/shared.ts "$bundle/lib/"
-          cp -r node_modules/parse5 "$bundle/node_modules/"
-          # published 校验拿本次导出作对照，随工具一起传到部署机。
-          cp -r out "$bundle/out"
+          # pnpm 的 node_modules 条目是指向 .pnpm 的符号链接，解引用后复制实际内容；
+          # parse5 依赖 entities，一并带上（entities 无下游依赖）。
+          cp -rL node_modules/parse5 "$bundle/node_modules/"
+          for pkg in node_modules/.pnpm/entities@*/node_modules/entities; do
+            cp -rL "$pkg" "$bundle/node_modules/"
+          done
+          # published 校验逐页比对 HTML 文本，只需把 HTML 按原路径带过去；
+          # 静态资源不参与比对，不必随工具传输。
+          cd out
+          find . -name '*.html' -type f -exec cp --parents {} "$bundle/out/" \;
+          cd ..
           checker_dir=$(ssh -F "$SSH_CONFIG" deploy-target mktemp -d)
           echo "CHECKER_DIR=$checker_dir" >> "$GITHUB_ENV"
           rsync -e "ssh -F $SSH_CONFIG" -a "$bundle/" "deploy-target:$checker_dir/"
