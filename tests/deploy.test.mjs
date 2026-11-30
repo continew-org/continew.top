@@ -242,7 +242,7 @@ test('本仓 main 的四种发布触发共用不取消的队列；只有同 SHA 
   });
   assert.deepEqual(deploy.concurrency, { group: 'deploy-web', 'cancel-in-progress': false });
   assert.deepEqual(deploy.permissions, { contents: 'read' });
-  assert.equal(job['runs-on'], 'self-hosted');
+  assert.deepEqual(job['runs-on'], ['self-hosted', 'site-builder']);
   assert.equal(job.if, "github.repository == 'continew-org/continew.top' && github.ref == 'refs/heads/main'");
   const checkout = job.steps.find(step => step.uses?.startsWith('actions/checkout@'));
   assert.equal(checkout.with.ref, '${{ github.sha }}');
@@ -466,7 +466,7 @@ function runSiteStep(checkout, step, destination) {
 test('运行发布步骤：错误目标或产物到不了 rsync；正确目标带空格仍是单一参数，stats 和权限受保护', () => {
   const checkout = makeCheckout();
   const step = job.steps.find(item => item.run?.includes('rsync '));
-  assert.deepEqual(step.env, { SERVER_PATH: '${{ secrets.SERVER_PATH }}' });
+  assert.deepEqual(step.env, { SERVER_PATH: '${{ secrets.DEPLOY_PATH }}' });
   const wrong = makeSite(mkdtempSync(join(suiteDir, 'other-')), { sitemap: 'elsewhere.xml' });
   for (const invalid of ['', wrong]) {
     const result = runSiteStep(checkout, step, invalid);
@@ -490,7 +490,7 @@ test('运行发布步骤：错误目标或产物到不了 rsync；正确目标�
 test('运行发布后自检步骤：参考目录固定为本次 out，首页一致但文档陈旧也失败', () => {
   const checkout = makeCheckout();
   const step = job.steps.find(item => item.run?.includes(`${siteChecker} published`));
-  assert.deepEqual(step.env, { SERVER_PATH: '${{ secrets.SERVER_PATH }}' });
+  assert.deepEqual(step.env, { SERVER_PATH: '${{ secrets.DEPLOY_PATH }}' });
   const fresh = () => mkdtempSync(join(suiteDir, 'published-'));
   const valid = runSiteStep(checkout, step, makeSite(fresh()));
   assert.equal(valid.status, 0, valid.stderr);

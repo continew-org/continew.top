@@ -1,12 +1,28 @@
 name: Deploy
 
-# 构建并部署 ContiNew 静态官网；self-hosted runner 本机同步到 Nginx，无跨机 SSH。
+# 构建并部署 ContiNew 静态官网。runner 与部署机分离：构建在 runner 本机完成（原生
+# Node 22 + pnpm，不经容器），产物经 SSH 免密通道 rsync 到部署机的 Nginx 站点目录。
+# 当 DEPLOY_HOST 未注入时退化为本机发布，供契约测试以纯本地模式校验发布步骤。
+#
+# 流程：拉取各项目仓库 docs/ -> 组装 content/docs -> 静态导出 -> SSH rsync 到站点目录。
+#
+# 组织 secret/variable：DEPLOY_HOST、DEPLOY_SSH_PRIVATE_KEY、DEPLOY_USER、DEPLOY_PORT；
+# 仓库 secret：DEPLOY_PATH（站点根目录）、ACTIVITY_TOKEN（Star 趋势图用，公开仓库只读）。
+# 私钥运行时解码到 $RUNNER_TEMP、600 权限、中性别名 deploy-target，随临时目录销毁。
+# 站点目录校验先把远端站点拉回工作区外暂存，保持 check-deploy-site.mjs 的只读约束。
+# 容错约定：克隆成功而源仓库确无 docs/ 时才降级为分区骨架；克隆失败沿用 runner 本机
+# 上次成功同步的文档（::warning 标注可能过期），从未同步过则判定部署失败——
+# 绝不让某个分区的内容凭空消失（2026-10-10 曾因此把线上 admin 文档整区换成骨架）。
+
 on:
   push:
     branches: [main]
-  # 每 12 小时探测官网和上游文档；docs-updated 是预留接口，目前无上游触发端。
+  # 每 12 小时探测一次上游文档变化（北京时间 06:00 / 18:00），没变化就直接跳过构建。
+  # 这是文档更新的唯一自动通道：下方 repository_dispatch 是预留接口，三仓从未接上
+  # 触发端（2026-11-09 查证）——若将来接通，此处轮询可撤。
   schedule:
     - cron: '0 10,22 * * *'
+  # 预留接口，当前无触发端（见上方 schedule 注释）
   repository_dispatch:
     types: [docs-updated]
   workflow_dispatch:
@@ -21,81 +37,148 @@ concurrency:
 jobs:
   deploy-web:
     if: github.repository == 'continew-org/continew.top' && github.ref == 'refs/heads/main'
-    runs-on: self-hosted
+    runs-on: [self-hosted, site-builder]
     timeout-minutes: 30
+    env:
+      NPM_CONFIG_REGISTRY: https://registry.npmmirror.com
+      COREPACK_ENABLE_DOWNLOAD_PROMPT: '0'
     steps:
+      # 1、检出官网源码
       - name: Checkout
         uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
 
-      - name: 设置部署脚本的 Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '>=22.18.0 <23'
-
+      # 2、生成分区拉取映射（docs/ 为文档唯一权威源；公开仓库浅克隆）
+      #
+      # 分区 -> 源仓库写在 lib/docs-sections.ts（唯一事实源），deploy.yml 原本手抄一份，
+      # 两处会漂移：改了配置忘了改这里，线上就拉不到新分支。故改为构建前由
+      # 该配置生成映射再读回来——新增归档版本时只改配置，此脚本无需改动。
       - name: 生成分区拉取映射
         run: node scripts/gen-docs-sources.mjs > "$RUNNER_TEMP/docs-sources.env"
 
-      - name: 检测官网和上游文档变更
+      # 3、上游文档变更检测（仅 schedule 触发）
+      #
+      # 定时重建如果每次都走完整流程，等于每天两次赌网络（克隆、Google Fonts、
+      # 平台接口），赌输还占 20 分钟额度。先用 git ls-remote 探每个文档源 ref 的
+      # HEAD SHA（几条命令、几秒钟），与上次成功部署记录的基线比对，没变化就跳过
+      # 后续全部步骤。ls-remote 失败按「有变化」处理——探测故障不该让文档停更。
+      # push / dispatch 不检测：那些触发本来就要构建。
+      - name: 检测上游文档变更
         id: docs_check
         if: github.event_name == 'schedule'
         run: bash scripts/deploy-docs.sh probe >> "$GITHUB_OUTPUT"
 
+      # 4、拉取并组装各项目文档
       - name: 拉取并组装各项目文档
         if: steps.docs_check.outputs.changed != 'false'
         run: bash scripts/deploy-docs.sh assemble
 
-      # 安装及静态检查不继承统计令牌。仅共享 pnpm store 与 Corepack 包管理器缓存；
-      # runner 的文档快照和成功基线不在任何构建容器的挂载范围内。
+      # 5、配置到部署机的 SSH 凭据（私钥来自 secret，运行时注入、用完即销毁）。
+      - name: 配置部署机 SSH
+        if: steps.docs_check.outputs.changed != 'false'
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_SSH_PRIVATE_KEY: ${{ secrets.DEPLOY_SSH_PRIVATE_KEY }}
+          DEPLOY_USER: ${{ vars.DEPLOY_USER }}
+          DEPLOY_PORT: ${{ vars.DEPLOY_PORT }}
+        run: |
+          set -euo pipefail
+          [ -n "$DEPLOY_HOST" ] || { echo "::error::DEPLOY_HOST 未配置"; exit 1; }
+          [ -n "$DEPLOY_SSH_PRIVATE_KEY" ] || { echo "::error::DEPLOY_SSH_PRIVATE_KEY 未配置"; exit 1; }
+          key_file="$RUNNER_TEMP/deploy_key"
+          printf '%s' "$DEPLOY_SSH_PRIVATE_KEY" | base64 -d > "$key_file"
+          chmod 600 "$key_file"
+          ssh_config="$RUNNER_TEMP/ssh_config"
+          cat > "$ssh_config" <<EOF
+          Host deploy-target
+            HostName $DEPLOY_HOST
+            User ${DEPLOY_USER:-root}
+            Port ${DEPLOY_PORT:-22}
+            IdentityFile $key_file
+            IdentitiesOnly yes
+            StrictHostKeyChecking accept-new
+          EOF
+          echo "DEPLOY_HOST=$DEPLOY_HOST" >> "$GITHUB_ENV"
+          echo "SSH_CONFIG=$ssh_config" >> "$GITHUB_ENV"
+
+      # 6、安装依赖并检查发布 SHA。pnpm 由 runner 本机提供（package.json 的
+      # packageManager 版本），不经容器；registry 走镜像以绕开直连抖动。
       - name: 安装依赖并检查发布 SHA
         if: steps.docs_check.outputs.changed != 'false'
-        run: >-
-          docker run --rm --memory=4g --cpus=4 -v "$PWD:/ws" -w /ws
-          -v "$HOME/.local/share/pnpm/store:/root/.local/share/pnpm/store"
-          -v "$HOME/.cache/node/corepack:/root/.cache/node/corepack"
-          node:22 bash -ec 'corepack enable && pnpm install --frozen-lockfile && pnpm lint && pnpm types:check'
+        run: pnpm install --frozen-lockfile && pnpm lint && pnpm types:check
 
+      # 7、原生构建完整站点。
       # GITHUB_TOKEN 供公开仓库统计使用；Star 趋势另需 ACTIVITY_TOKEN（公开仓库只读）。
-      # 只传变量名，不把令牌值写入 docker 命令行。
       - name: 构建完整站点
         if: steps.docs_check.outputs.changed != 'false'
         env:
           GITHUB_TOKEN: ${{ github.token }}
           ACTIVITY_TOKEN: ${{ secrets.ACTIVITY_TOKEN }}
-        run: >-
-          docker run --rm --memory=4g --cpus=4 -v "$PWD:/ws" -w /ws
-          -v "$HOME/.cache/node/corepack:/root/.cache/node/corepack"
-          -e GITHUB_TOKEN -e ACTIVITY_TOKEN
-          node:22 bash -ec 'corepack enable && pnpm build'
+        run: pnpm build
 
+      # 8、检查同一份导出的 UI、归档快照和站内链接。
       - name: 检查同一份导出的 UI、归档快照和站内链接
         if: steps.docs_check.outputs.changed != 'false'
-        run: >-
-          docker run --rm --memory=4g --cpus=4 -v "$PWD:/ws:ro" -w /ws
-          -v "$HOME/.cache/node/corepack:/root/.cache/node/corepack"
-          -e REQUIRE_DOCS_SNAPSHOTS=1
-          node:22 bash -ec 'corepack enable && pnpm ui:check && pnpm links:check'
+        run: |
+          export REQUIRE_DOCS_SNAPSHOTS=1
+          pnpm ui:check && pnpm links:check
 
+      # 9、校验目标并发布。check-deploy-site.mjs 只接受本机绝对路径，远端发布时先把
+      # 现有站点拉回工作区外暂存做 destination 校验；--delete 保证产物与线上一致。
+      # stats.json 由部署机 crontab 每小时刷新，不在构建产物里，必须排除出 --delete。
+      # DEPLOY_HOST 未注入（契约测试）时退化为纯本机发布。
       - name: 校验目标并发布
         if: steps.docs_check.outputs.changed != 'false'
         env:
-          SERVER_PATH: ${{ secrets.SERVER_PATH }}
+          SERVER_PATH: ${{ secrets.DEPLOY_PATH }}
         run: |
           set -euo pipefail
           node scripts/check-deploy-site.mjs export
+          real_path="$SERVER_PATH"
+          target="${SERVER_PATH}/"
+          if [ -n "${DEPLOY_HOST:-}" ]; then
+            stage="$RUNNER_TEMP/deploy-dest-check"
+            rm -rf "$stage"
+            mkdir -p "$stage"
+            ssh -F "$SSH_CONFIG" deploy-target "mkdir -p '$real_path'"
+            # 回传用 tar，保证推送产物的同步命令是本步骤唯一的传输动作。
+            ssh -F "$SSH_CONFIG" deploy-target \
+              "tar -C '$real_path' -cf - --exclude=stats.json --exclude=stats.json.tmp ." \
+              | tar -C "$stage" -xf -
+            export SERVER_PATH="$stage"
+            target="deploy-target:$real_path/"
+          fi
           node scripts/check-deploy-site.mjs destination
-          # cron 独占 stats.json 及其原子写入的临时文件。只同步普通文件和目录，不复制所有者。
-          rsync -rpt --delay-updates --delete-delay --chmod=D755,F644 \
-            --exclude='/stats.json' --exclude='/stats.json.tmp' -- out/ "$SERVER_PATH/"
+          # 推送产物：delay-updates 让新文件先落到临时目录再切换，避免半套资源在线。
+          rsync -e "ssh -F ${SSH_CONFIG:-/dev/null}" -rpt --delay-updates --delete-delay --chmod=D755,F644 \
+            --exclude='/stats.json' --exclude='/stats.json.tmp' \
+            -- out/ "$target"
 
+      # 10、自检已发布的站点：远端发布时先拉回暂存，再与本次导出逐页比对。
       - name: 自检已发布的首页、文档和 Next 静态资源
         if: steps.docs_check.outputs.changed != 'false'
         env:
-          SERVER_PATH: ${{ secrets.SERVER_PATH }}
-        run: node scripts/check-deploy-site.mjs published
+          SERVER_PATH: ${{ secrets.DEPLOY_PATH }}
+        run: |
+          set -euo pipefail
+          if [ -n "${DEPLOY_HOST:-}" ]; then
+            stage="$RUNNER_TEMP/deploy-published-check"
+            rm -rf "$stage"
+            mkdir -p "$stage"
+            ssh -F "$SSH_CONFIG" deploy-target \
+              "tar -C '$SERVER_PATH' -cf - --exclude=stats.json --exclude=stats.json.tmp ." \
+              | tar -C "$stage" -xf -
+            export SERVER_PATH="$stage"
+          fi
+          node scripts/check-deploy-site.mjs published
 
+      # 11、记录上游文档 SHA 基线
+      #
+      # 只在发布自检成功后执行（步骤默认 success() 门）：中途任何失败都不更新基线，
+      # 下次定时运行必然重建。沿用缓存兜底、或克隆中断的分区在 new 文件里缺行，
+      # 下次检测会把它们判为「有变更」再试——故障不会被记成成功。
       - name: 记录实际上线的官网和文档 SHA
         if: steps.docs_check.outputs.changed != 'false'
         run: bash scripts/deploy-docs.sh record
