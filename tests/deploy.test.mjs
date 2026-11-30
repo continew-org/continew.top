@@ -267,12 +267,16 @@ test('定时探测以外每次都组装；门禁、一次构建、同步、自�
     assert.ok(!step['continue-on-error']);
   }
   const runs = gated.map(step => step.run).join('\n');
+  // export 在本地跑，destination/published 在部署机上就地跑。
   assert.deepEqual(runs.split('\n').filter(line => line.startsWith(`node ${siteChecker} `)),
-    ['export', 'destination', 'published'].map(mode => `node ${siteChecker} ${mode}`));
+    [`node ${siteChecker} export`]);
+  for (const mode of ['destination', 'published']) {
+    assert.match(runs, new RegExp(`node ${siteChecker.replaceAll('.', '\\.')} ${mode}`));
+  }
   let previous = -1;
   for (const gate of ['deploy-docs.sh assemble', 'pnpm install --frozen-lockfile && pnpm lint && pnpm types:check', 'pnpm build',
     'REQUIRE_DOCS_SNAPSHOTS=1', 'pnpm ui:check && pnpm links:check', 'check-deploy-site.mjs export', 'check-deploy-site.mjs destination',
-    'rsync ', 'check-deploy-site.mjs published', 'deploy-docs.sh record']) {
+    'rsync -e "ssh -F $SSH_CONFIG" -rpt --delay-updates', 'check-deploy-site.mjs published', 'deploy-docs.sh record']) {
     const current = runs.indexOf(gate);
     assert.ok(current > previous, `缺失或顺序错误：${gate}`);
     previous = current;
@@ -452,20 +456,31 @@ test('CLI 只接受一个模式：不能指定导出、目标或参考目录；�
 });
 
 function runSiteStep(checkout, step, destination) {
-  // 原样执行工作流的 Node 命令；唯一可用的外部程序是真实 Node，rsync 只记录参数。
-  const prefix = `node_bin=$(type -P node) || exit 2
-    PATH=/dev/null
-    hash -p "$node_bin" node
-    rsync() { printf '%s\\n' 'SYNC-ARGS' "$@"; }`;
+  // 工作流把校验放到部署机执行。测试里把 ssh 包装成本地执行：抽出远端命令里的
+  // node check-deploy-site 调用就地跑，rsync 只记录参数，保持对校验语义的守护。
+  const prefix = [
+    'node_bin=$(type -P node) || exit 2',
+    'PATH=/dev/null',
+    'hash -p "$node_bin" node',
+    'ssh() {',
+    '  local args=("$@") remote="" i',
+    '  # 远端命令是含 node scripts/ 的那个参数，形如 "cd ... && SERVER_PATH=... node ..."。',
+    '  for ((i=0; i<${#args[@]}; i++)); do',
+    '    [[ "${args[i]}" == *"node scripts/"* ]] && remote="${args[i]}" && break',
+    '  done',
+    '  eval "$remote"',
+    '}',
+    "rsync() { printf '%s\\n' 'SYNC-ARGS' \"$@\"; }",
+  ].join('\n');
   return spawnSync('bash', ['--noprofile', '--norc', '-s'], {
     cwd: checkout, encoding: 'utf8', input: `${prefix}\n${step.run}`,
-    env: { PATH: process.env.PATH, SERVER_PATH: destination },
+    env: { PATH: process.env.PATH, SERVER_PATH: destination, SSH_CONFIG: '/dev/null', CHECKER_DIR: checkout },
   });
 }
 
 test('运行发布步骤：错误目标或产物到不了 rsync；正确目标带空格仍是单一参数，stats 和权限受保护', () => {
   const checkout = makeCheckout();
-  const step = job.steps.find(item => item.run?.includes('rsync '));
+  const step = job.steps.find(item => item.run?.includes('--delay-updates'));
   assert.deepEqual(step.env, { SERVER_PATH: '${{ secrets.DEPLOY_PATH }}' });
   const wrong = makeSite(mkdtempSync(join(suiteDir, 'other-')), { sitemap: 'elsewhere.xml' });
   for (const invalid of ['', wrong]) {
@@ -482,7 +497,7 @@ test('运行发布步骤：错误目标或产物到不了 rsync；正确目标�
   const clean = runSiteStep(checkout, step, valid);
   assert.equal(clean.status, 0, clean.stderr);
   const args = clean.stdout.trim().split(/SYNC-ARGS\r?\n/u)[1].split(/\r?\n/u);
-  assert.deepEqual(args.slice(-3), ['--', 'out/', `${valid}/`]);
+  assert.deepEqual(args.slice(-3), ['--', 'out/', `deploy-target:${valid}/`]);
   for (const flag of ['--delete-delay', '--chmod=D755,F644', '--exclude=/stats.json', '--exclude=/stats.json.tmp']) assert.ok(args.includes(flag));
   assert.ok(!args.includes('--delete-excluded'));
 });
