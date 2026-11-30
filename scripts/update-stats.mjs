@@ -13,9 +13,9 @@
  *
  * ```
  * # crontab（分 17 刻避开整点；日志落盘便于排查）
- * 17 * * * * docker run --rm -v /root/continew/continew.top:/ws -w /ws \
- *   -v /root/continew/nginx/html:/site node:22 \
- *   node scripts/update-stats.mjs /site/stats.json >> /root/continew/stats.log 2>&1
+ * 17 * * * * docker run --rm -v <官网仓库检出目录>:/ws -w /ws \
+ *   -v <SERVER_PATH>:/site node:22 \
+ *   node scripts/update-stats.mjs /site/stats.json >> <日志路径>/stats.log 2>&1
  * ```
  *
  * ## 为什么是「服务器 cron → stats.json → 浏览器读自家域名」
