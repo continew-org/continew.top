@@ -31,5 +31,8 @@
     ".next/types/**/*.ts",
     ".next/dev/types/**/*.ts"
   ],
-  "exclude": ["node_modules"]
+  // build/ 不是本仓产物（静态导出在 out/）：它是本地临时工作副本的惯用落地目录，
+  // 内含自己的 node_modules 与同名全局声明，被 include 的 **/*.ts(x) 扫进来会让
+  // types:check 与 build 报一堆与本仓无关的错。显式排除，避免本地复制一份工作区就红。
+  "exclude": ["node_modules", "build"]
 }
