@@ -143,7 +143,8 @@ jobs:
             cp -rL "$pkg" "$bundle/node_modules/"
           done
           # published 校验逐页比对 HTML 文本，只需把 HTML 按原路径带过去；
-          # 静态资源不参与比对，不必随工具传输。
+          # 静态资源不参与比对，不必随工具传输。目标目录须先存在，cp --parents 才会保留层级。
+          mkdir -p "$bundle/out"
           cd out
           find . -name '*.html' -type f -exec cp --parents {} "$bundle/out/" \;
           cd ..
