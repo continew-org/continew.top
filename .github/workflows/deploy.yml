@@ -125,10 +125,32 @@ jobs:
           export REQUIRE_DOCS_SNAPSHOTS=1
           pnpm ui:check && pnpm links:check
 
-      # 9、校验目标并发布。check-deploy-site.mjs 只接受本机绝对路径，远端发布时先把
-      # 现有站点拉回工作区外暂存做 destination 校验；--delete 保证产物与线上一致。
-      # stats.json 由部署机 crontab 每小时刷新，不在构建产物里，必须排除出 --delete。
-      # DEPLOY_HOST 未注入（契约测试）时退化为纯本机发布。
+      # 9、把校验工具装到部署机临时目录。校验脚本依赖 lib/*.ts 与 parse5，连同目录结构
+      # 一起传过去，在部署机上就地校验站点，避免把整站拉回构建机。
+      - name: 部署机安装校验工具
+        if: steps.docs_check.outputs.changed != 'false'
+        run: |
+          set -euo pipefail
+          bundle="$RUNNER_TEMP/checker"
+          rm -rf "$bundle"
+          mkdir -p "$bundle/scripts" "$bundle/lib" "$bundle/node_modules"
+          cp scripts/check-deploy-site.mjs "$bundle/scripts/"
+          cp lib/docs-sections.ts lib/shared.ts "$bundle/lib/"
+          # pnpm 的 node_modules 条目是指向 .pnpm 的符号链接，解引用后复制实际内容；
+          # parse5 依赖 entities，一并带上（entities 无下游依赖）。
+          cp -rL node_modules/parse5 "$bundle/node_modules/"
+          for pkg in node_modules/.pnpm/entities@*/node_modules/entities; do
+            cp -rL "$pkg" "$bundle/node_modules/"
+          done
+          # published 校验拿本次导出作对照，随工具一起传到部署机。
+          cp -r out "$bundle/out"
+          checker_dir=$(ssh -F "$SSH_CONFIG" deploy-target mktemp -d)
+          echo "CHECKER_DIR=$checker_dir" >> "$GITHUB_ENV"
+          rsync -e "ssh -F $SSH_CONFIG" -a "$bundle/" "deploy-target:$checker_dir/"
+
+      # 10、校验目标并发布。destination/published 在部署机上对真实站点目录就地校验；
+      # 本地仅校验构建产物 export。--delete 保证产物与线上一致，stats.json 由部署机
+      # crontab 每小时刷新，必须排除出 --delete。
       - name: 校验目标并发布
         if: steps.docs_check.outputs.changed != 'false'
         env:
@@ -137,44 +159,24 @@ jobs:
           set -euo pipefail
           node scripts/check-deploy-site.mjs export
           real_path="$SERVER_PATH"
-          target="${SERVER_PATH}/"
-          if [ -n "${DEPLOY_HOST:-}" ]; then
-            stage="$RUNNER_TEMP/deploy-dest-check"
-            rm -rf "$stage"
-            mkdir -p "$stage"
-            ssh -F "$SSH_CONFIG" deploy-target "mkdir -p '$real_path'"
-            # 回传用 tar，保证推送产物的同步命令是本步骤唯一的传输动作。
-            ssh -F "$SSH_CONFIG" deploy-target \
-              "tar -C '$real_path' -cf - --exclude=stats.json --exclude=stats.json.tmp ." \
-              | tar -C "$stage" -xf -
-            export SERVER_PATH="$stage"
-            target="deploy-target:$real_path/"
-          fi
-          node scripts/check-deploy-site.mjs destination
+          ssh -F "$SSH_CONFIG" deploy-target \
+            "cd '$CHECKER_DIR' && SERVER_PATH='$real_path' node scripts/check-deploy-site.mjs destination"
           # 推送产物：delay-updates 让新文件先落到临时目录再切换，避免半套资源在线。
-          rsync -e "ssh -F ${SSH_CONFIG:-/dev/null}" -rpt --delay-updates --delete-delay --chmod=D755,F644 \
+          rsync -e "ssh -F $SSH_CONFIG" -rpt --delay-updates --delete-delay --chmod=D755,F644 \
             --exclude='/stats.json' --exclude='/stats.json.tmp' \
-            -- out/ "$target"
+            -- out/ "deploy-target:$real_path/"
 
-      # 10、自检已发布的站点：远端发布时先拉回暂存，再与本次导出逐页比对。
+      # 11、自检已发布的站点：在部署机上就地校验，与本次导出比对。
       - name: 自检已发布的首页、文档和 Next 静态资源
         if: steps.docs_check.outputs.changed != 'false'
         env:
           SERVER_PATH: ${{ secrets.DEPLOY_PATH }}
         run: |
           set -euo pipefail
-          if [ -n "${DEPLOY_HOST:-}" ]; then
-            stage="$RUNNER_TEMP/deploy-published-check"
-            rm -rf "$stage"
-            mkdir -p "$stage"
-            ssh -F "$SSH_CONFIG" deploy-target \
-              "tar -C '$SERVER_PATH' -cf - --exclude=stats.json --exclude=stats.json.tmp ." \
-              | tar -C "$stage" -xf -
-            export SERVER_PATH="$stage"
-          fi
-          node scripts/check-deploy-site.mjs published
+          ssh -F "$SSH_CONFIG" deploy-target \
+            "cd '$CHECKER_DIR' && SERVER_PATH='$SERVER_PATH' node scripts/check-deploy-site.mjs published"
 
-      # 11、记录上游文档 SHA 基线
+      # 12、记录上游文档 SHA 基线
       #
       # 只在发布自检成功后执行（步骤默认 success() 门）：中途任何失败都不更新基线，
       # 下次定时运行必然重建。沿用缓存兜底、或克隆中断的分区在 new 文件里缺行，
