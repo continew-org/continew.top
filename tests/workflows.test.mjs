@@ -13,6 +13,20 @@ function workflow(name) {
 const ci = workflow('ci');
 const { build } = ci.jobs;
 
+test('actionlint 声明了自定义 runner 标签', () => {
+  const config = parse(readFileSync(new URL('../.github/actionlint.yaml', import.meta.url), 'utf8'));
+  const labels = config['self-hosted-runner']?.labels ?? [];
+  const builtin = new Set(['self-hosted', 'linux', 'x64', 'arm', 'arm64', 'macos', 'windows']);
+  for (const step of Object.values(workflow('deploy').jobs)) {
+    const candidates = Array.isArray(step['runs-on']) ? step['runs-on'] : [step['runs-on']];
+    for (const label of candidates) {
+      if (label && !builtin.has(label) && !label.startsWith('${{')) {
+        assert.ok(labels.includes(label), `未声明 runner 标签：${label}`);
+      }
+    }
+  }
+});
+
 test('每个 PR 和 main push 都执行四项官网门禁，不对骨架检查全站链接', () => {
   assert.deepEqual(ci.on, { push: { branches: ['main'] }, pull_request: null });
   assert.equal(build.if, undefined);
