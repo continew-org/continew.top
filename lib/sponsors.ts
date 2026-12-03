@@ -71,8 +71,13 @@ export interface ResourcePartner extends Backer {
   detail?: string;
   /** 数量，如「×1」「不限」。 */
   qty: string;
-  /** 起止时间，如「2024.10 ~ 2025.8」「2025.8 至今」。 */
-  period: string;
+  /**
+   * 支持开始日期（`YYYY-MM-DD`，上海日历日）。`null` 表示开始日期未知，
+   * 这类只有结束日期的记录不参与 Hub 按版本时间窗口的自动匹配。
+   */
+  periodStart: string | null;
+  /** 支持结束日期（`YYYY-MM-DD`）；`null` 表示仍在进行中。 */
+  periodEnd: string | null;
   /** 是否为当前在用的贡献；当前条目录入在数组前部。 */
   current?: boolean;
   /** 当前在用环境承载的服务清单（仅当前条目需要，/demo 页消费）。 */

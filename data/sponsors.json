@@ -37,7 +37,8 @@
         "need": "云服务器",
         "detail": "风铃云 · 8C16G · 10 Mbps · 系统盘 30G + 数据盘 200G",
         "qty": "×1",
-        "period": "2025.8 至今",
+        "periodStart": "2025-08-01",
+        "periodEnd": null,
         "current": true,
         "env": "演示环境前后端、MySQL、Redis、MinIO、任务调度中心、文档站点、Charles API 服务",
         "featured": true
@@ -51,7 +52,8 @@
         "need": "云服务器",
         "detail": "移动云 · 8C16G · 8 Mbps · 系统盘 80G + 数据盘 200G",
         "qty": "×1",
-        "period": "2026.11.27 至今",
+        "periodStart": "2026-11-27",
+        "periodEnd": null,
         "current": true,
         "featured": true
       },
@@ -63,7 +65,8 @@
         "need": "Token Plan 或额度",
         "detail": "GPT 模型 58,000+ Credits（Plus/Pro）",
         "qty": "不限",
-        "period": "2026.11 ~ 12.31",
+        "periodStart": "2026-11-01",
+        "periodEnd": "2026-12-31",
         "current": true,
         "featured": true
       },
@@ -75,7 +78,8 @@
         "need": "Token Plan 或额度",
         "detail": "GPT 模型 $200 额度",
         "qty": "不限",
-        "period": "2026.11"
+        "periodStart": "2026-11-01",
+        "periodEnd": "2026-11-30"
       },
       {
         "name": "Boy",
@@ -85,7 +89,8 @@
         "need": "Token Plan 或额度",
         "detail": "GPT 模型 $1000 额度",
         "qty": "不限",
-        "period": "2026.10 ~ 2026.11"
+        "periodStart": "2026-10-01",
+        "periodEnd": "2026-11-30"
       },
       {
         "name": "莫愁",
@@ -94,7 +99,8 @@
         "need": "云服务器",
         "detail": "4C8G + 5M",
         "qty": "×1",
-        "period": "2024.10 ~ 2025.8"
+        "periodStart": "2024-10-01",
+        "periodEnd": "2025-08-31"
       },
       {
         "name": "莫愁",
@@ -102,7 +108,8 @@
         "avatar": "https://foruda.gitee.com/avatar/1761026926560618595/10166803_kiki1373639299_1761026926.png",
         "need": "公共后端 API 服务",
         "qty": "×1",
-        "period": "~ 2025.8"
+        "periodStart": null,
+        "periodEnd": "2025-08-31"
       },
       {
         "name": "Kils",
@@ -111,7 +118,8 @@
         "need": "数据库服务",
         "detail": "PostgreSQL",
         "qty": "×1",
-        "period": "~ 2025.8"
+        "periodStart": null,
+        "periodEnd": "2025-08-31"
       },
       {
         "name": "Bull-BCLS",
@@ -120,7 +128,8 @@
         "need": "数据库服务",
         "detail": "MySQL（2C2G）",
         "qty": "×1",
-        "period": "2023.10 ~ 2024.9"
+        "periodStart": "2023-10-01",
+        "periodEnd": "2024-09-30"
       },
         {
           "name": "Bull-BCLS",
@@ -129,7 +138,8 @@
           "need": "Redis 服务",
           "detail": "Redis（2C2G）",
           "qty": "×1",
-          "period": "2023.10 ~ 2024.9"
+          "periodStart": "2023-10-01",
+          "periodEnd": "2024-09-30"
         },
       {
         "name": "Kils",
@@ -137,7 +147,8 @@
         "avatar": "https://foruda.gitee.com/avatar/1718788214524419935/1751401_jskils_1718788214.png",
         "need": "任务调度服务",
         "qty": "×1",
-        "period": "2024.5 ~ 2024.9"
+        "periodStart": "2024-05-01",
+        "periodEnd": "2024-09-30"
       }
     ],
     "supporter": [

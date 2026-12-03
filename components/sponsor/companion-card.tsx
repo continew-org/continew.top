@@ -1,6 +1,7 @@
 import { ExternalLink } from 'lucide-react';
 import { sponsorLogoUrl, type Companion, type TierKey } from '@/lib/sponsors';
 import { cn } from '@/lib/cn';
+import { formatResourcePeriod } from '@/lib/sponsor-period';
 import { cardHover } from '@/components/site-primitives';
 import { focusRing, siteType } from '@/lib/site-design';
 
@@ -134,13 +135,16 @@ function CompanionCardContent({ companion }: Readonly<{ companion: Companion }>)
       {companion.resourceEntries.length > 0 && (
         <ul className="relative z-10 mt-3 space-y-2 border-t border-fd-border/60 pt-2.5">
           {companion.resourceEntries.map((entry) => (
-            <li key={`${entry.need}-${entry.period}`} className="text-xs leading-5">
+            <li
+              key={`${entry.need}-${entry.periodStart ?? ''}-${entry.periodEnd ?? ''}`}
+              className="text-xs leading-5"
+            >
               <div className="flex items-start justify-between gap-2">
                 <span className="inline-flex rounded-md bg-teal-500/10 px-1.5 py-0.5 font-medium text-teal-700 dark:text-teal-300">
                   {entry.need}
                 </span>
                 <span className="shrink-0 tabular-nums text-fd-muted-foreground">
-                  {entry.period}
+                  {formatResourcePeriod(entry)}
                 </span>
               </div>
               {entry.detail && (

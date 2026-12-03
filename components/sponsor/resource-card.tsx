@@ -5,6 +5,7 @@ import {
 } from '@/lib/sponsors';
 import { Bot, Clock, Database, Globe, Server, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/cn';
+import { formatResourcePeriod } from '@/lib/sponsor-period';
 
 /**
  * 迷你视觉标识：资源条目里的提供者头像 / Logo。
@@ -126,7 +127,7 @@ function ProviderRow({
       </div>
       {showPeriod && (
         <span className="shrink-0 text-xs tabular-nums text-fd-muted-foreground">
-          {entry.period}
+          {formatResourcePeriod(entry)}
         </span>
       )}
     </li>
@@ -179,7 +180,7 @@ export function ResourceNeedCard({
       <ul className="space-y-0.5 p-2">
         {group.entries.map((entry) => (
           <ProviderRow
-            key={`${entry.name}-${entry.period}`}
+            key={`${entry.name}-${entry.need}-${entry.periodStart ?? ''}-${entry.periodEnd ?? ''}`}
             entry={entry}
             showPeriod={showPeriod}
             highlightCurrent={highlightCurrent}
