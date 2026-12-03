@@ -170,7 +170,7 @@ function CardContent({ companion }: Readonly<{ companion: Companion }>) {
         <ul className="relative z-10 mt-3 space-y-1.5 border-t border-fd-border/60 pt-2.5">
           {companion.resourceEntries.map((entry) => (
             <li
-              key={`${entry.need}-${entry.period}`}
+              key={`${entry.need}-${entry.periodStart ?? ''}-${entry.periodEnd ?? ''}`}
               className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs"
             >
               <span className="inline-flex rounded-md bg-teal-500/10 px-1.5 py-0.5 font-medium text-teal-700 dark:text-teal-300">

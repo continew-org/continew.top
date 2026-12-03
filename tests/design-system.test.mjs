@@ -427,7 +427,7 @@ function serverNeed(id, purpose) {
 }
 
 function serverContribution(name, fields) {
-  return { name, need: '云服务器', qty: '×1', period: '本期', ...fields };
+  return { name, need: '云服务器', qty: '×1', periodStart: '2026-01-01', periodEnd: null, ...fields };
 }
 
 test('resource needs: stable IDs keep identically named servers and their providers separate', () => {
@@ -450,7 +450,12 @@ test('resource needs: keep the first current contribution per person, in source 
   const need = serverNeed('shared-host', '协作');
   const zeta = serverContribution('Zeta', { needId: need.id, current: true, detail: '第一笔' });
   const alpha = serverContribution('Alpha', { needId: need.id, current: true });
-  const partners = [{ ...alpha, current: false, period: '上期' }, zeta, alpha, { ...zeta, detail: '追加' }];
+  const partners = [
+    { ...alpha, current: false, periodStart: '2025-01-01', periodEnd: '2025-12-31' },
+    zeta,
+    alpha,
+    { ...zeta, detail: '追加' },
+  ];
 
   assert.deepEqual(resolveResourceNeeds([need], partners), [{ ...need, providers: [zeta, alpha] }]);
 });
@@ -489,5 +494,40 @@ test('resource needs: each current sponsor record references a unique declared n
     assert.ok(ids.has(needId), `Current contribution by ${name} has no declared need: ${needId}`);
     const need = resolved.find(({ id }) => id === needId);
     assert.equal(need?.providers.filter((provider) => provider.name === name).length, 1, `${needId}: ${name}`);
+  }
+});
+
+const { formatResourcePeriod } = require('./lib/sponsor-period.ts');
+
+test('resource periods: structured dates render the same public text as the retired period strings', () => {
+  const cases = [
+    [{ periodStart: '2025-08-01', periodEnd: null }, '2025.8 至今'],
+    [{ periodStart: '2026-11-27', periodEnd: null }, '2026.11.27 至今'],
+    [{ periodStart: '2026-11-01', periodEnd: '2026-12-31' }, '2026.11 ~ 12.31'],
+    [{ periodStart: '2026-11-01', periodEnd: '2026-11-30' }, '2026.11'],
+    [{ periodStart: '2026-10-01', periodEnd: '2026-11-30' }, '2026.10 ~ 2026.11'],
+    [{ periodStart: '2024-10-01', periodEnd: '2025-08-31' }, '2024.10 ~ 2025.8'],
+    [{ periodStart: null, periodEnd: '2025-08-31' }, '~ 2025.8'],
+    [{ periodStart: '2023-10-01', periodEnd: '2024-09-30' }, '2023.10 ~ 2024.9'],
+    [{ periodStart: '2024-05-01', periodEnd: '2024-09-30' }, '2024.5 ~ 2024.9'],
+  ];
+  for (const [period, expected] of cases) {
+    assert.equal(formatResourcePeriod(period), expected, JSON.stringify(period));
+  }
+});
+
+test('resource periods: every dated contribution uses periodStart/periodEnd instead of period', () => {
+  for (const partner of sponsorsData.tiers.infrastructure) {
+    assert.ok(!('period' in partner), `${partner.name}: remove the legacy period string`);
+    assert.ok('periodStart' in partner, `${partner.name}: missing periodStart`);
+    assert.ok('periodEnd' in partner, `${partner.name}: missing periodEnd`);
+    for (const key of ['periodStart', 'periodEnd']) {
+      const value = partner[key];
+      assert.ok(
+        value === null || /^\d{4}-\d{2}-\d{2}$/.test(value),
+        `${partner.name}: ${key} must be YYYY-MM-DD or null`,
+      );
+    }
+    assert.ok(partner.periodStart || partner.periodEnd, `${partner.name}: period must have a date`);
   }
 });
