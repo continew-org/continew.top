@@ -43,7 +43,7 @@ function formatStart(date: CalendarDate): string {
 function formatEnd(start: CalendarDate | null, end: CalendarDate): string {
   const monthEnd = end.day === daysInMonth(end.year, end.month);
   if (monthEnd && end.month !== 12) return `${end.year}.${end.month}`;
-  return start && start.year === end.year
+  return start?.year === end.year
     ? `${end.month}.${end.day}`
     : `${end.year}.${end.month}.${end.day}`;
 }
