@@ -18,7 +18,10 @@ export interface Backer {
    * 与 `avatar` 是同一个角色（视觉标识）的两种形态，不是两种等级。
    */
   logo?: string;
-  /** 个人头像：**外链**地址（GitHub / Gitee 平台头像）。与 logo 二选一。 */
+  /**
+   * 个人头像：通常是**外链**地址（GitHub / Gitee 平台头像）；
+   * 匿名支持者可用站内通用头像（以 `/` 开头的 public 路径）。与 logo 二选一。
+   */
   avatar?: string;
   /** 是否仍在支持。仅个人支持者使用（在支持 / 往期），缺省为在支持。 */
   status?: 'active' | 'past';

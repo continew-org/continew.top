@@ -71,6 +71,17 @@
         "featured": true
       },
       {
+        "name": "不愿透漏姓名的iKun",
+        "avatar": "/images/sponsor/avatars/anonymous.webp",
+        "needId": "model-credits",
+        "need": "Token Plan 或额度",
+        "detail": "OpenCode Go",
+        "qty": "不限",
+        "periodStart": "2026-12-03",
+        "periodEnd": "2027-01-02",
+        "current": true
+      },
+      {
         "name": "Leo",
         "url": "https://github.com/gaoziman",
         "avatar": "https://avatars.githubusercontent.com/u/98382335?v=4",

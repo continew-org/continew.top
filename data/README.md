@@ -376,7 +376,7 @@ Star 趋势图整块不渲染、Hero 右列退回单列——其余数据（三�
 | `current` | 否 | infrastructure | 当前在用的项；当前项排在数组前面 |
 | `env` / `spec` | 否 | infrastructure | 仅当前在用的服务器项：承载的服务与配置规格，供 `/demo` 页读取 |
 | `logo` | 否 | 企业 | 品牌标识，**本地素材**相对 `public/images/sponsor/partners/` 的路径（如 `aeoliancloud/logo.webp`） |
-| `avatar` | 否 | 个人 | **外链**（GitHub / Gitee 平台头像），与 logo 二选一 |
+| `avatar` | 否 | 个人 | **外链**（GitHub / Gitee 平台头像）；匿名支持者可用站内通用头像 `/images/sponsor/avatars/anonymous.webp`。与 logo 二选一 |
 | `url` | 否 | 全部 | 主页；有才该项可点 |
 | `status` | 否 | strategic / supporter | `past` = 已停止持续支持；缺省为当前状态 |
 | `supportMode` | 否 | supporter | `one-time` = 单次支持，只进入永久名录、不显示「持续支持中」且不上首页；缺省为 `recurring` |
