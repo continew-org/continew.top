@@ -61,7 +61,7 @@ export interface ResourcePartner extends Backer {
   /** 广告横幅：仅当前在用且有素材的企业有，用于演示站轮播。 */
   img?: string;
   /**
-   * 需求项名称：**需要什么**（需求词汇），如「云服务器」「Token Plan 或额度」。
+   * 需求项名称：**需要什么**（需求词汇），如「云服务器」「Token 额度」。
    * 这是每行的主信息——读者先看到的是满足了哪一项需求，而不是具体商品名。
    */
   need: string;

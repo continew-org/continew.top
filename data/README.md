@@ -335,7 +335,7 @@ Star 趋势图整块不渲染、Hero 右列退回单列——其余数据（三�
 ```json
 {
   "id": "model-credits",
-  "name": "Token Plan 或额度",
+  "name": "Token 额度",
   "qty": "不限",
   "requirement": "Flash 及以上模型，可提供 API 地址（Base URL）和密钥（SK）",
   "purpose": "在 CI 中自动审查 PR 代码，辅助日常编码与调试"
@@ -354,7 +354,7 @@ Star 趋势图整块不渲染、Hero 右列退回单列——其余数据（三�
   "avatar": "https://avatars.githubusercontent.com/u/40259902?s=160&v=4",
   "url": "https://github.com/yxplus1116",
   "needId": "model-credits",
-  "need": "Token Plan 或额度",
+  "need": "Token 额度",
   "detail": "ChatGPT 额度",
   "qty": "不限",
   "periodStart": "2026-10-01",
@@ -368,7 +368,7 @@ Star 趋势图整块不渲染、Hero 右列退回单列——其余数据（三�
 |:-----|:--:|:--|:-----|
 | `name` | 是 | 全部 | 公司名或个人昵称 |
 | `needId` | 当前贡献必填 | infrastructure | 对应 `resourceNeeds[].id`，不要用展示名关联。历史贡献可保留原 ID |
-| `need` | 是 | infrastructure | **需要什么**（需求词汇，主信息），如 `云服务器`、`Token Plan 或额度`、`数据库服务`；当前与历史条目都使用同一套需求型命名 |
+| `need` | 是 | infrastructure | **需要什么**（需求词汇，主信息），如 `云服务器`、`Token 额度`、`数据库服务`；当前与历史条目都使用同一套需求型命名 |
 | `detail` | 否 | infrastructure | **实际提供的具体内容**（次级标注），如 `8C16G + 10M`、`ChatGPT 额度`。同类需求里谁给得更多，差异全在这里；只写 need 会抹平它 |
 | `qty` | 是 | infrastructure | 数量，如 `×1`、`不限` |
 | `periodStart` | 是 | infrastructure | 支持开始日期，`YYYY-MM-DD`（上海日历日）；开始日期未知时写 `null`（如只知「截至 2025.8」）。只有结束日期、没有开始日期的记录不参与 Hub 按版本时间窗口的自动匹配 |

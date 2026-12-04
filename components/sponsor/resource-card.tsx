@@ -62,7 +62,7 @@ export function MiniVisual({
  */
 const NEED_ICONS: Record<string, LucideIcon> = {
   云服务器: Server,
-  'Token Plan 或额度': Bot,
+  'Token 额度': Bot,
   '公共后端 API 服务': Globe,
   数据库服务: Database,
   数据库与缓存服务: Database,
