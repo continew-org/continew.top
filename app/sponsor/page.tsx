@@ -240,8 +240,20 @@ function NeedProvider({ partner }: Readonly<{ partner: ResourcePartner }>) {
       <span className="text-xs font-medium text-fd-foreground">{partner.name}</span>
     </>
   );
+  /*
+   * 这里是需求清单里的**行内名字**，不是行动控件：一律用与无链接分支同规格的
+   * 普通行内容器。若走 ActionLink，`min-h-11` 的按钮触控高度会让带链接的提供者
+   * 比不带的（24px）高出一截，同一行里两个名字对不齐。
+   */
   return partner.url ? (
-    <ActionLink href={partner.url} variant="text" icon={false}>{inner}</ActionLink>
+    <a
+      href={partner.url}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="inline-flex items-center gap-1.5 rounded px-0.5 py-0.5 transition-colors hover:text-[var(--cn-brand)] hover:underline"
+    >
+      {inner}
+    </a>
   ) : (
     <span className="inline-flex items-center gap-1.5 px-0.5 py-0.5">{inner}</span>
   );
