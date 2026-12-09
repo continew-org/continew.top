@@ -122,26 +122,31 @@ const capabilities: Array<{ icon: ReactNode; title: string; description: string 
 /** 问答来自旧站 about/faq.md，按首页语境压缩过——完整版仍在文档站。 */
 const faqItems: FaqItem[] = [
   {
+    id: 'faq-maintainer',
     question: '谁在维护 ContiNew？',
     answer:
       'ContiNew 是独立的开源社区驱动项目，由来自全国各地的非全职成员团队共同维护，Charles 担任项目负责人。首个项目于 2022 年底发起。',
   },
   {
+    id: 'faq-license',
     question: 'ContiNew 使用什么开源协议？',
     answer:
-      'ContiNew Admin 采用 Apache-2.0，ContiNew Starter 采用 LGPL-3.0。二者均可完全免费用于商业应用开发，Starter 通过 Maven / Gradle 依赖方式引入同样免费。',
+      'ContiNew Admin、Admin UI、App 采用 Apache-2.0，ContiNew Starter 采用 LGPL-3.0。全部项目均可免费用于商业应用开发，通过 Maven / Gradle 依赖引入同样免费。',
   },
   {
+    id: 'faq-why-lgpl',
     question: 'Starter 为什么采用 LGPL-3.0 协议？',
     answer:
-      '核心目标是汇集更多开发者智慧，让通用功能更普及。通过 @Bean 重写配置、@Override 方法等常见操作属于面向对象与 IOC 的正常使用方式，与开源协议并不冲突。',
+      'LGPL 是弱著佐权：库被修改并对外分发时，修改部分要继续以 LGPL 提供源码；使用它的应用不必跟着开源，这正是 Starter 作为基础库需要的边界。LGPL 原文把「定义库中类」的子类明确算作使用接口，所以写子类、@Override 方法不会让应用整体被当成该库的衍生作品。',
   },
   {
-    question: '支持二次开发并开源吗？',
+    id: 'faq-secondary-dev',
+    question: '基于 Starter 二次开发，必须开源吗？',
     answer:
-      '非常欢迎在遵守对应项目开源协议的前提下二次开发并开源，共同扩展生态。也欢迎投稿登记至项目生态，给更多开发者更多选择。',
+      '不必都开源，取决于怎么用、是否对外分发。① 只在内部改、内部部署，不分发：没有开源义务。② 只以依赖方式使用、不改库：应用可以闭源，分发时按 LGPL 要求附协议副本、声明使用了 Starter，并保证使用者能替换库（例如以独立 jar 交付）。③ 改过库再对外分发（含交付给客户的系统）：改过的库要继续以 LGPL-3.0 提供源码，应用本身仍可闭源。④ 把库源码成段拷进自己的工程：这段代码随系统分发时同样要按 LGPL-3.0 提供源码，想协议自主就做成独立模块依赖 Starter，别拷源码。',
   },
   {
+    id: 'faq-contact',
     question: '遇到问题在哪里交流？',
     answer:
       '文档里已经有大部分答案。此外可以加入官方交流群，与维护团队和社区开发者实时沟通；也可以到代码托管平台提 Issue 或发帖讨论——GitHub、AtomGit、Gitee 三个平台都有人看，都会同步处理。',
