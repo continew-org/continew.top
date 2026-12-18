@@ -1,14 +1,20 @@
 import Image from 'next/image';
 import type { Metadata } from 'next';
 import {
+  BadgeCheck,
   Check,
+  ChartColumn,
   Handshake,
+  Headset,
   Heart,
+  LayoutGrid,
+  Megaphone,
   Minus,
   Server,
   Users,
+  type LucideIcon,
 } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import {
   afdianUrl,
   getActiveStrategic,
@@ -31,24 +37,45 @@ export const metadata: Metadata = {
 
 const contactAnchor = '#contact';
 
+type BenefitGroup = '身份' | '展示' | '推广' | '服务' | '数据';
+
 interface Benefit {
+  group: BenefitGroup;
   label: string;
   /** 两类支持都有；缺省表示开源合作伙伴专属的当期权益。 */
   both?: boolean;
 }
 
+const BENEFIT_GROUP_META: Record<BenefitGroup, { icon: LucideIcon; hint?: string }> = {
+  身份: { icon: BadgeCheck },
+  展示: {
+    icon: LayoutGrid,
+    hint: '（Logo 方形透明底，SVG 优先或 ≥256×256 PNG；演示站轮播图 9:5，推荐 900×500，最低 720×400）',
+  },
+  推广: { icon: Megaphone, hint: '（每月一次，二选一）' },
+  服务: { icon: Headset },
+  数据: { icon: ChartColumn },
+};
+
 const BENEFITS: Benefit[] = [
-  { label: '名字永久列入官网支持者名录', both: true },
-  { label: '加入 ContiNew 开源支持者交流群', both: true },
-  { label: '每月一次：通过全部官方交流群群发推广' },
-  { label: '每月一次：公众号推文介绍或转发' },
-  { label: '享有专属需求沟通与反馈通道' },
-  { label: '演示站工作台首页轮播展示位' },
-  { label: '文档站全部内容页的目录区展示位（Logo + 名称，常驻不轮播）' },
-  { label: '官网支持页的 Logo + 一句话业务介绍' },
-  { label: '项目 README 的 Sponsors 区展示 Logo' },
-  { label: '版本发布公告与项目动态中的致谢署名' },
-  { label: '每月一份站点访问数据摘要（PV / UV / 趋势）' },
+  { group: '身份', label: '名字永久列入官网支持者名录', both: true },
+  { group: '身份', label: '加入 ContiNew 开源支持者交流群', both: true },
+  { group: '展示', label: '文档站全部内容页的目录区展示位（Logo + 名称，常驻不轮播）' },
+  { group: '展示', label: '演示站工作台首页轮播展示位' },
+  { group: '展示', label: '官网支持页的 Logo + 一句话业务介绍' },
+  { group: '展示', label: '项目 README 的 Sponsors 区展示 Logo' },
+  { group: '展示', label: '版本发布公告与项目动态中的致谢署名' },
+  {
+    group: '推广',
+    label:
+      '按赞助月份计，每月 1 次（赞助 12 个月即最多 12 次）：全部官方交流群群发 或 公众号推文 1 篇；具体发布日期由双方协商确定，可配合赞助方活动节点灵活安排，但需保持合理间隔，避免连续发布打扰社区伙伴；内容由赞助方提供、经我方审核后发布；当期未使用的次数不补发、不累积',
+  },
+  { group: '服务', label: '专属需求沟通与反馈通道' },
+  {
+    group: '数据',
+    label:
+      '站点访问数据摘要：每月 1 次提供上一自然月 continew.top、admin.continew.top 两个站点的百度统计「访问分析 → 受访域名」截图各 1 张（含 PV、UV、IP、跳出率、平均访问时长）',
+  },
 ];
 
 interface Tier {
@@ -58,7 +85,6 @@ interface Tier {
   seats?: string;
   price: string;
   summary: string;
-  requirement?: string;
   action: ReactNode;
 }
 
@@ -85,8 +111,6 @@ function buildTiers(strategicRemaining: number): Tier[] {
           : `限量 ${getStrategicSeats()} 席 · 已满`,
       price: '¥500 / 月起 · 按月续费',
       summary: '以持续资金支持项目，也获得面向开发者的品牌展示与约定内的推广权益。',
-      requirement:
-        '品牌名称 + 官方链接 + 一句话业务介绍；广告图 680×320（2:1）+ 透明底 Logo PNG/SVG 高 ≥80px',
       action: (
         <ActionLink href={contactAnchor} variant="primary" className="mt-5 w-full">聊聊合作</ActionLink>
       ),
@@ -167,11 +191,6 @@ function TierCard({ tier, className }: Readonly<{ tier: Tier; className?: string
       <p className="mt-2.5 text-sm leading-relaxed text-fd-muted-foreground">{tier.summary}</p>
       {tier.key === 'infrastructure' && <ResourceNeedsList />}
       <div className="flex-1" />
-      {tier.requirement && (
-        <p className="mt-4 border-t border-fd-border/60 pt-3 text-sm leading-6 text-fd-muted-foreground">
-          需提供：{tier.requirement}
-        </p>
-      )}
       {tier.action}
     </div>
   );
@@ -260,8 +279,15 @@ function NeedProvider({ partner }: Readonly<{ partner: ResourcePartner }>) {
 }
 
 function BenefitTable() {
-  const shared = BENEFITS.filter((benefit) => benefit.both);
-  const exclusive = BENEFITS.filter((benefit) => !benefit.both);
+  const groups = Array.from(new Set(BENEFITS.map((benefit) => benefit.group))).map((group) => {
+    const meta = BENEFIT_GROUP_META[group];
+    return {
+      group,
+      hint: meta?.hint,
+      Icon: meta?.icon,
+      items: BENEFITS.filter((benefit) => benefit.group === group),
+    };
+  });
 
   const rows = (items: Benefit[]) =>
     items.map((benefit) => (
@@ -286,30 +312,35 @@ function BenefitTable() {
     <div className="mt-5 overflow-hidden rounded-xl border border-fd-border">
       <table className="w-full border-collapse text-left">
         <thead>
-          <tr className="bg-fd-muted/40 text-xs">
-            <th className="px-4 py-2.5 font-medium text-fd-muted-foreground">权益</th>
-            <th className="w-24 px-2 py-2 text-center font-normal leading-tight text-fd-muted-foreground sm:w-28">
-              <span className="block">个人支持者</span>
-              <span className="mt-0.5 block">资源合作伙伴</span>
+          <tr className="bg-fd-muted text-sm">
+            <th className="px-4 py-3 text-left font-medium text-fd-foreground">权益</th>
+            <th className="w-24 px-2 py-3 text-center font-medium leading-5 text-fd-foreground/80 sm:w-44 sm:whitespace-nowrap">
+              <span className="block sm:inline">个人支持者</span>
+              <span className="hidden sm:inline"> / </span>
+              <span className="block sm:inline">资源合作伙伴</span>
             </th>
-            <th className="w-28 px-2 py-2.5 text-center font-medium text-[var(--cn-brand)] sm:w-32">
+            <th className="w-28 px-2 py-3 text-center font-semibold text-[var(--cn-brand)] sm:w-32">
               开源合作伙伴
             </th>
           </tr>
         </thead>
         <tbody>
-          <tr className="border-t border-fd-border/60 bg-fd-muted/25">
-            <td colSpan={3} className="px-4 py-2 text-xs font-medium text-fd-muted-foreground">
-              永久身份
-            </td>
-          </tr>
-          {rows(shared)}
-          <tr className="border-t border-fd-border/60 bg-fd-muted/25">
-            <td colSpan={3} className="px-4 py-2 text-xs font-medium text-fd-muted-foreground">
-              合作期间权益
-            </td>
-          </tr>
-          {rows(exclusive)}
+          {groups.map(({ group, hint, Icon, items }) => (
+            <Fragment key={group}>
+              <tr className="border-t border-fd-border/60 bg-fd-muted/25">
+                <td colSpan={3} className="px-4 py-2 text-xs font-medium text-fd-muted-foreground">
+                  <span className="inline-flex items-center gap-1.5">
+                    {Icon && <Icon className="size-3.5" aria-hidden />}
+                    <span>
+                      {group}
+                      {hint && <span className="font-normal">{hint}</span>}
+                    </span>
+                  </span>
+                </td>
+              </tr>
+              {rows(items)}
+            </Fragment>
+          ))}
         </tbody>
       </table>
     </div>
@@ -443,7 +474,7 @@ export default function SponsorPage() {
         description="记录每一位曾为 ContiNew 提供支持的伙伴。"
         action={
           <span className="rounded-full border border-fd-border bg-fd-card px-3 py-1 text-xs text-fd-muted-foreground">
-            永久名录 · {companions.length} 位
+            永久支持者名录 · {companions.length} 位
           </span>
         }
       >
@@ -474,7 +505,7 @@ export default function SponsorPage() {
         <div className="mt-10">
           <h3 className="text-base font-semibold">身份与当期权益</h3>
           <p className="mt-1.5 text-sm text-fd-muted-foreground">
-            永久身份用于表达感谢；展示与推广权益按合作周期交付，两者分开记录。
+            身份用于表达感谢；展示、推广、服务与数据权益按合作周期交付，两者分开记录。
           </p>
           <BenefitTable />
         </div>

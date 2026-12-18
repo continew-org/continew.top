@@ -381,7 +381,9 @@ Star 趋势图整块不渲染、Hero 右列退回单列——其余数据（三�
 | `status` | 否 | strategic / supporter | `past` = 已停止持续支持；缺省为当前状态 |
 | `supportMode` | 否 | supporter | `one-time` = 单次支持，只进入永久名录、不显示「持续支持中」且不上首页；缺省为 `recurring` |
 | `featured` | 否 | 全部 | **内部策展标记，绝不渲染成标签** |
-| `img` | 否 | 企业 | 广告横幅（建议 680×320），相对 partners 目录的路径，用于演示站轮播 |
+| `img` | 否 | 企业 | 广告横幅（9:5，推荐 900×500，最低 720×400），相对 partners 目录的路径，用于演示站轮播 |
+
+存量合作方横幅（如 `aeoliancloud/banner.webp`、`nexiot/banner.png`）按历史规格保留，不要求重制；新合作方按上述规格提供即可。
 
 **资源合作伙伴不分过去 / 现在两组**——所有贡献项都在 `infrastructure` 一个数组里，按顺序排列（当前在用的在前），每条自带 `periodStart` / `periodEnd`。这样一份名单就是一份完整的贡献台账，而不是把人划成「在的」和「走的」两类。
 

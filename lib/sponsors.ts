@@ -43,7 +43,7 @@ export interface Backer {
  * 开源合作伙伴（按月付费的企业）。比基础身份多一张广告横幅与一句业务介绍。
  */
 export interface Sponsor extends Backer {
-  /** 广告横幅（建议 680×320），用于演示站工作台轮播等大尺寸位置。 */
+  /** 广告横幅（9:5，推荐 900×500，最低 720×400），用于演示站工作台轮播等大尺寸位置。 */
   img?: string;
   /** 一句话业务介绍，由合作方自己写，可核实、不写金额。 */
   description?: string;
