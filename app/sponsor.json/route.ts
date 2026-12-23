@@ -6,6 +6,7 @@ import {
   getPastSupporters,
   getResourcePartners,
   sponsorImageUrl,
+  sponsorLink,
   sponsorLogoUrl,
 } from '@/lib/sponsors';
 import { siteUrl } from '@/lib/shared';
@@ -28,11 +29,15 @@ export function GET() {
    * img / logo 在数据里存相对 partners 目录的路径，这里统一转成完整 URL。
    * 演示站 4.x 用 isHttp 判断，给完整 URL 才会直接使用、不拼旧前缀。
    */
-  const withFullUrl = <T extends { img?: string; logo?: string }>(list: T[]) =>
+  const withFullUrl = <T extends { url?: string; img?: string; logo?: string; wordmark?: string; links?: Record<string, string | undefined> }>(
+    list: T[],
+  ) =>
     list.map((s) => ({
       ...s,
+      url: sponsorLink(s, 'demo') ?? s.url,
       img: s.img ? `${siteUrl}${sponsorImageUrl(s.img)}` : s.img,
       logo: s.logo ? `${siteUrl}${sponsorLogoUrl(s.logo)}` : s.logo,
+      wordmark: s.wordmark ? `${siteUrl}${sponsorLogoUrl(s.wordmark)}` : s.wordmark,
     }));
 
   return Response.json({

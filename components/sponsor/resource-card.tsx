@@ -1,5 +1,6 @@
 import {
   sponsorLogoUrl,
+  type Backer,
   type ResourceNeedGroup,
   type ResourcePartner,
 } from '@/lib/sponsors';
@@ -17,7 +18,7 @@ export function MiniVisual({
   partner,
   sizeClass = 'size-5',
 }: Readonly<{
-  partner: ResourcePartner;
+  partner: Pick<Backer, 'name' | 'logo' | 'avatar'>;
   sizeClass?: string;
 }>) {
   if (partner.logo) {

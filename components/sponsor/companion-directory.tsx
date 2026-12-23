@@ -1,5 +1,9 @@
 import { Handshake, Heart, Server, type LucideIcon } from 'lucide-react';
 import { CompanionCard } from '@/components/sponsor/companion-card';
+import {
+  StrategicPartnerCard,
+  strategicPartnerGrid,
+} from '@/components/sponsor/strategic-partner-card';
 import type { Companion, TierKey } from '@/lib/sponsors';
 import { cn } from '@/lib/cn';
 import { focusRing, siteType } from '@/lib/site-design';
@@ -55,6 +59,7 @@ function CompanionGroup({
   icon: Icon,
   iconClass,
   countClass,
+  featured,
 }: Readonly<{
   companions: Companion[];
   label: string;
@@ -62,9 +67,21 @@ function CompanionGroup({
   icon: LucideIcon;
   iconClass: string;
   countClass: string;
+  featured?: boolean;
 }>) {
   const visible = companions.slice(0, initialCount);
   const remaining = companions.slice(initialCount);
+  const renderCards = (items: Companion[]) => (
+    <div className={featured ? strategicPartnerGrid : gridClass}>
+      {items.map((companion) =>
+        featured ? (
+          <StrategicPartnerCard key={companion.name} companion={companion} />
+        ) : (
+          <CompanionCard key={companion.name} companion={companion} />
+        ),
+      )}
+    </div>
+  );
 
   return (
     <div>
@@ -79,11 +96,7 @@ function CompanionGroup({
         </p>
       </div>
 
-      <div className={gridClass}>
-        {visible.map((companion) => (
-          <CompanionCard key={companion.name} companion={companion} />
-        ))}
-      </div>
+      {renderCards(visible)}
 
       {remaining.length > 0 && (
         <details className="group mt-4">
@@ -91,11 +104,7 @@ function CompanionGroup({
             <span className="group-open:hidden">查看本组全部 {companions.length} 位</span>
             <span className="hidden group-open:inline">收起较早记录</span>
           </summary>
-          <div className={`${gridClass} mt-3`}>
-            {remaining.map((companion) => (
-              <CompanionCard key={companion.name} companion={companion} />
-            ))}
-          </div>
+          <div className="mt-3">{renderCards(remaining)}</div>
         </details>
       )}
     </div>
@@ -111,7 +120,14 @@ export function CompanionDirectory({ companions }: Readonly<{ companions: Compan
           (companion) => getPrimaryRelation(companion) === key,
         );
         if (entries.length === 0) return null;
-        return <CompanionGroup key={key} companions={entries} {...group} />;
+        return (
+          <CompanionGroup
+            key={key}
+            companions={entries}
+            featured={key === 'strategic'}
+            {...group}
+          />
+        );
       })}
     </div>
   );

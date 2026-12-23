@@ -36,7 +36,14 @@ import {
 import { getContributorList, getContributorSummary, getStarSummary } from '@/lib/site-stats';
 import { getUsers } from '@/lib/users';
 import { getHomepageCompanions } from '@/lib/sponsors';
-import { HomepageSupporterCard } from '@/components/sponsor/homepage-supporter-card';
+import {
+  HomepageSupporterCard,
+  HomepageSupporterStrip,
+} from '@/components/sponsor/homepage-supporter-card';
+import {
+  StrategicPartnerCard,
+  strategicPartnerGrid,
+} from '@/components/sponsor/strategic-partner-card';
 import { ActionLink } from '@/components/site-actions';
 import { cardHover } from '@/components/site-primitives';
 import { cn } from '@/lib/cn';
@@ -185,6 +192,19 @@ export default async function HomePage() {
    * 每人一张紧凑卡，当前资源只作为身份下的支持内容，不展开往期履历。
    */
   const homepageCompanions = getHomepageCompanions();
+  const strategicCompanions = homepageCompanions.filter((companion) =>
+    companion.relations.includes('strategic'),
+  );
+  const resourceCompanions = homepageCompanions.filter(
+    (companion) =>
+      !companion.relations.includes('strategic') &&
+      companion.relations.includes('infrastructure'),
+  );
+  const supporterCompanions = homepageCompanions.filter(
+    (companion) =>
+      !companion.relations.includes('strategic') &&
+      !companion.relations.includes('infrastructure'),
+  );
   const hasBackers = homepageCompanions.length > 0;
 
   /*
@@ -397,6 +417,80 @@ export default async function HomePage() {
       </section>
 
       {/*
+        当前支持者。紧跟在「谁在使用」之后、「社区声音」之前：
+        项目与能力先讲完，进入社会证明集群后先看到使用企业，再看到支撑迭代的支持者，
+        随后是留言与贡献者。
+
+        首页只展示当前入选的支持者身份，不做排行榜，也不展开永久名录的完整履历。
+        每位支持者一张紧凑身份卡；关系、资源需求和规格都退到姓名之后，避免读成资源监控面板。
+        完整支持记录与支持方式统一交给 /sponsor。
+
+        底色使用极淡品牌色，承接前一段白底与后一段中性灰底，同时给致谢区保留独立语义。
+      */}
+      <section className="bg-[color-mix(in_oklab,var(--cn-brand)_6%,transparent)] px-6 py-14 sm:py-16">
+        <div className={siteLayout.home}>
+          <SectionHeading
+            eyebrow="赞助支持"
+            title={
+              hasBackers ? '这些支持，让持续迭代继续发生' : '支持者名录，等第一位伙伴'
+            }
+            description="有人提供运行资源，有人贡献工具。方式不同，但都在支撑 ContiNew 持续维护与迭代。"
+          />
+
+          {hasBackers ? (
+            <>
+              {strategicCompanions.length > 0 && (
+                <div className={cn(strategicPartnerGrid, 'mt-9 sm:mt-10')}>
+                  {strategicCompanions.map((companion) => (
+                    <StrategicPartnerCard key={companion.name} companion={companion} />
+                  ))}
+                </div>
+              )}
+              {resourceCompanions.length > 0 && (
+                <div
+                  className={cn(
+                    'grid auto-rows-fr gap-3 sm:grid-cols-2',
+                    strategicCompanions.length > 0 ? 'mt-3' : 'mt-9 sm:mt-10',
+                  )}
+                >
+                  {resourceCompanions.map((companion) => (
+                    <HomepageSupporterCard key={companion.name} companion={companion} />
+                  ))}
+                </div>
+              )}
+              {supporterCompanions.length > 0 && (
+                <div
+                  className={cn(
+                    strategicCompanions.length > 0 || resourceCompanions.length > 0
+                      ? 'mt-5'
+                      : 'mt-9 sm:mt-10',
+                  )}
+                >
+                  <HomepageSupporterStrip companions={supporterCompanions} />
+                </div>
+              )}
+            </>
+          ) : (
+            <div className="mt-9 flex justify-center sm:mt-10">
+              <ActionLink href="/sponsor">
+                <HeartHandshake className="size-4" aria-hidden />
+                成为第一位支持者
+              </ActionLink>
+            </div>
+          )}
+
+          {hasBackers && (
+            <div className="mt-8 flex justify-center">
+              <ActionLink href="/sponsor">
+                <HeartHandshake className="size-4 text-[var(--cn-brand)]" aria-hidden />
+                查看全部支持者与支持方式
+              </ActionLink>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/*
        * 用户留言滚动。
        *
        * 跑马灯组件在名单为空时会整块 return null，而这一节真正的目的是
@@ -461,52 +555,6 @@ export default async function HomePage() {
           <div className="mt-10 flex justify-center">
             <ContributeDialog />
           </div>
-        </div>
-      </section>
-
-      {/*
-        当前支持者。紧跟在「社区贡献者」之后：一个是贡献代码的人，一个是提供资源或持续支持的伙伴，
-        连在一起构成完整的社会证明——「这个项目确实有人在投入」。
-
-        首页只展示当前入选的支持者身份，不做排行榜，也不展开永久名录的完整履历。
-        每位支持者一张紧凑身份卡；关系、资源需求和规格都退到姓名之后，避免读成资源监控面板。
-        完整支持记录与支持方式统一交给 /sponsor。
-
-        底色使用极淡品牌色，承接前一段白底与后一段中性灰，同时给致谢区保留独立语义。
-      */}
-      <section className="bg-[color-mix(in_oklab,var(--cn-brand)_6%,transparent)] px-6 py-14 sm:py-16">
-        <div className={siteLayout.home}>
-          <SectionHeading
-            eyebrow="赞助支持"
-            title={
-              hasBackers ? '这些支持，让持续迭代继续发生' : '支持者名录，等第一位伙伴'
-            }
-            description="有人提供运行资源，有人贡献工具。方式不同，但都在支撑 ContiNew 持续维护与迭代。"
-          />
-
-          {hasBackers ? (
-            <div className="mt-9 grid auto-rows-fr gap-3 sm:mt-10 sm:grid-cols-2">
-              {homepageCompanions.map((companion) => (
-                <HomepageSupporterCard key={companion.name} companion={companion} />
-              ))}
-            </div>
-          ) : (
-            <div className="mt-9 flex justify-center sm:mt-10">
-              <ActionLink href="/sponsor">
-                <HeartHandshake className="size-4" aria-hidden />
-                成为第一位支持者
-              </ActionLink>
-            </div>
-          )}
-
-          {hasBackers && (
-            <div className="mt-8 flex justify-center">
-              <ActionLink href="/sponsor">
-                <HeartHandshake className="size-4 text-[var(--cn-brand)]" aria-hidden />
-                查看全部支持者与支持方式
-              </ActionLink>
-            </div>
-          )}
         </div>
       </section>
 

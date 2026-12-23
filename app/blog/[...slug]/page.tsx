@@ -47,7 +47,7 @@ export default async function BlogPostPage(props: Readonly<PageProps<'/blog/[...
    * （报错 "Please use <DocsPage /> under <DocsLayout />"，控制台上还伴随一条
    * "Encountered a script tag while rendering" 的次生噪音）。
    *
-   * 桌面：右侧常驻目录（带滚动高亮）；移动：文章顶部放折叠的内联目录。
+   * 桌面：右侧常驻目录（带滚动高亮）；移动：文章顶部放折叠的内联目录与支持入口。
    */
   return (
     <PageContainer variant="reading">
@@ -90,6 +90,7 @@ export default async function BlogPostPage(props: Readonly<PageProps<'/blog/[...
 
             <div className="mt-6 lg:hidden">
               <InlineTOC items={toc}>{tocTitle}</InlineTOC>
+              <DocsSponsorSlot />
             </div>
 
             <DocsBody className="mx-0 max-w-none pt-8">

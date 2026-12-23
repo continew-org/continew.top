@@ -53,8 +53,8 @@ export default async function Page(props: Readonly<PageProps<'/docs/[[...slug]]'
       full={page.data.full}
       className="wrap-break-word"
       /*
-       * 支持入口挂在右侧目录底部：不在阅读流里、不滚动、不弹窗，
-       * 是文档页里对读者打扰最小、又能自然说明维护来源的位置。
+       * 支持入口挂在目录底部（桌面右侧目录、移动端目录弹层）：不在阅读流里、
+       * 不滚动、不弹窗，是文档页里对读者打扰最小、又能自然说明维护来源的位置。
        * 有开源合作伙伴时，入口下方会追加紧凑名单。
        */
       tableOfContent={{
@@ -63,6 +63,7 @@ export default async function Page(props: Readonly<PageProps<'/docs/[[...slug]]'
       }}
       tableOfContentPopover={{
         style: 'normal',
+        footer: <DocsSponsorSlot />,
       }}
     >
       <DocsTitle>{page.data.title}</DocsTitle>

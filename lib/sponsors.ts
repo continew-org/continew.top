@@ -1,6 +1,10 @@
 import sponsorsData from '@/data/sponsors.json';
 import { resolveResourceNeeds } from './resource-needs';
 
+export type SponsorPlacement = 'docs' | 'demo' | 'sponsor' | 'readme';
+
+export type SponsorLinks = Partial<Record<SponsorPlacement, string>>;
+
 /**
  * 一个支持者（公司或个人）共有的身份字段。
  *
@@ -13,11 +17,18 @@ export interface Backer {
   name: string;
   /** 主页；有才给，整卡可点。 */
   url?: string;
+  /** 按展示位置区分的链接（便于合作方分别统计来源）；缺省回落到 `url`。 */
+  links?: SponsorLinks;
   /**
    * 品牌标识：**本地素材**文件名（企业用），如 `aeoliancloud/logo.webp`。
    * 与 `avatar` 是同一个角色（视觉标识）的两种形态，不是两种等级。
    */
   logo?: string;
+  /**
+   * 横向品牌标（图形 + 品牌字）的**本地素材**路径；用于侧栏这类没有相邻标题、
+   * 横向空间足够的位置。缺省时侧栏回落到 `logo` 图标 + 名称。
+   */
+  wordmark?: string;
   /**
    * 个人头像：通常是**外链**地址（GitHub / Gitee 平台头像）；
    * 匿名支持者可用站内通用头像（以 `/` 开头的 public 路径）。与 logo 二选一。
@@ -40,7 +51,7 @@ export interface Backer {
 }
 
 /**
- * 开源合作伙伴（按月付费的企业）。比基础身份多一张广告横幅与一句业务介绍。
+ * 开源合作伙伴（按月或按年付费的企业）。比基础身份多一张广告横幅与一句业务介绍。
  */
 export interface Sponsor extends Backer {
   /** 广告横幅（9:5，推荐 900×500，最低 720×400），用于演示站工作台轮播等大尺寸位置。 */
@@ -95,7 +106,7 @@ export type Supporter = Backer;
 export type TierKey = 'strategic' | 'infrastructure' | 'supporter';
 
 export interface SponsorTiers {
-  /** 开源合作伙伴：按月付费，占席位。 */
+  /** 开源合作伙伴：按月或按年付费，占席位。 */
   strategic: Sponsor[];
   /** 资源合作伙伴：资源贡献清单（当前在前，不拆在支持 / 往期）。 */
   infrastructure: ResourcePartner[];
@@ -271,7 +282,9 @@ export function getCompanions(): Companion[] {
       if (!existing.relations.includes(relation)) existing.relations.push(relation);
       existing.active ||= active;
       fillMissing(existing, 'url', backer.url);
+      fillMissing(existing, 'links', backer.links);
       fillMissing(existing, 'logo', backer.logo);
+      fillMissing(existing, 'wordmark', backer.wordmark);
       fillMissing(existing, 'avatar', backer.avatar);
       fillMissing(existing, 'supportMode', backer.supportMode);
       fillMissing(existing, 'description', description);
@@ -282,7 +295,9 @@ export function getCompanions(): Companion[] {
     companions.set(backer.name, {
       name: backer.name,
       url: backer.url,
+      links: backer.links,
       logo: backer.logo,
+      wordmark: backer.wordmark,
       avatar: backer.avatar,
       supportMode: backer.supportMode,
       relations: [relation],
@@ -384,10 +399,18 @@ export function sponsorLogoUrl(logo: string): string {
   return `${SPONSOR_ASSET_BASE}/${logo}`;
 }
 
+/** 按展示位置取伙伴链接；未单独配置时回落到 `url`。 */
+export function sponsorLink(
+  backer: Pick<Backer, 'url' | 'links'>,
+  placement: SponsorPlacement = 'sponsor',
+): string | undefined {
+  return backer.links?.[placement] ?? backer.url;
+}
+
 /**
- * 爱发电主页：个人支持的订阅入口。
+ * 爱发电主页：个人按月订阅的备选入口。
  *
- * 走爱发电而不是直接收款：个人支持若是按月，手动收款每个月都要开口催，
- * 平台自动扣款把这件事从「每月社交」变成「每月出报告」，可持续性完全不同。
+ * 主入口是个人赞赏码扫码支持；爱发电用于按月持续支持——若是手动收款，
+ * 每个月都要开口催，平台自动扣款把这件事从「每月社交」变成「每月出报告」。
  */
 export const afdianUrl = 'https://afdian.com/a/charles7c';

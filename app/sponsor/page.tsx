@@ -12,6 +12,7 @@ import {
   Minus,
   Server,
   Users,
+  Zap,
   type LucideIcon,
 } from 'lucide-react';
 import { Fragment, type ReactNode } from 'react';
@@ -21,10 +22,12 @@ import {
   getCompanions,
   getResourceNeeds,
   getStrategicSeats,
+  sponsorLink,
   type ResourcePartner,
 } from '@/lib/sponsors';
 import { assertSponsorAssetsExist } from '@/lib/sponsors-assets';
 import { CompanionDirectory } from '@/components/sponsor/companion-directory';
+import { PersonalSupportDialog } from '@/components/sponsor/personal-support-dialog';
 import { MiniVisual } from '@/components/sponsor/resource-card';
 import { PageContainer, PageIntro, PageNextLinks, Section } from '@/components/site-primitives';
 import { ActionLink } from '@/components/site-actions';
@@ -96,9 +99,12 @@ function buildTiers(strategicRemaining: number): Tier[] {
       icon: <Heart className="size-5" aria-hidden />,
       seats: '名额不限',
       price: '¥20 / 月起',
-      summary: '以个人身份支持持续维护。名字会进入永久支持者名录，也可以选择匿名。',
+      summary: '以个人身份支持持续维护。推荐直接扫码支持；如需按月订阅，可通过爱发电。名字会进入永久支持者名录，也可以选择匿名。',
       action: (
-        <ActionLink href={afdianUrl} className="mt-5 w-full">在爱发电支持</ActionLink>
+        <div className="mt-5 grid grid-cols-2 gap-2">
+          <PersonalSupportDialog className="w-full" label="直接支持" />
+          <ActionLink href={afdianUrl} className="w-full">爱发电</ActionLink>
+        </div>
       ),
     },
     {
@@ -109,8 +115,8 @@ function buildTiers(strategicRemaining: number): Tier[] {
         strategicRemaining > 0
           ? `限量 ${getStrategicSeats()} 席 · 剩 ${strategicRemaining} 席`
           : `限量 ${getStrategicSeats()} 席 · 已满`,
-      price: '¥500 / 月起 · 按月续费',
-      summary: '以持续资金支持项目，也获得面向开发者的品牌展示与约定内的推广权益。',
+      price: '¥300 / 月 · ¥3,000 / 年',
+      summary: '以持续资金支持项目，也获得面向开发者的品牌展示与约定内的推广权益。整档一口价，不议价，不做定制。',
       action: (
         <ActionLink href={contactAnchor} variant="primary" className="mt-5 w-full">聊聊合作</ActionLink>
       ),
@@ -358,14 +364,50 @@ export default function SponsorPage() {
   const tokens = needs.find((need) => need.id === 'model-credits')?.providers ?? [];
   const activeCount = companions.filter((companion) => companion.active).length;
 
-  const activeSignals = [
+  const activeSignals: Array<{ icon: ReactNode; label: string; value: ReactNode }> = [
+    ...(strategic.length > 0
+      ? [
+          {
+            icon: <Handshake className="size-4" aria-hidden />,
+            label: '开源合作伙伴',
+            value: (
+              <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                {strategic.map((sponsor) => {
+                  const href = sponsorLink(sponsor, 'sponsor');
+                  const inner = (
+                    <>
+                      <MiniVisual partner={sponsor} />
+                      <span>{sponsor.name}</span>
+                    </>
+                  );
+                  return href ? (
+                    <a
+                      key={sponsor.name}
+                      href={href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 rounded px-0.5 py-0.5 transition-colors hover:text-[var(--cn-brand)] hover:underline"
+                    >
+                      {inner}
+                    </a>
+                  ) : (
+                    <span key={sponsor.name} className="inline-flex items-center gap-1.5">
+                      {inner}
+                    </span>
+                  );
+                })}
+              </span>
+            ),
+          },
+        ]
+      : []),
     {
       icon: <Server className="size-4" aria-hidden />,
       label: '在线演示',
       value: servers.length ? `${servers.map((p) => p.name).join('、')} 提供云服务器` : '等待资源伙伴加入',
     },
     {
-      icon: <Handshake className="size-4" aria-hidden />,
+      icon: <Zap className="size-4" aria-hidden />,
       label: '开发提效',
       value: tokens.map((p) => `${p.name} 提供 ${p.detail ?? p.need}`).join('；') || '等待资源伙伴加入',
     },
@@ -538,16 +580,19 @@ export default function SponsorPage() {
         id="contact"
         className="scroll-mt-24"
         title="开始支持"
-        description="个人支持可以直接订阅；资源支持与企业合作先和维护团队确认需求与展示细节。"
+        description="个人支持可以直接扫码或订阅；资源支持与企业合作先和维护团队确认需求与展示细节。"
       >
         <div className="grid overflow-hidden rounded-2xl border border-fd-border bg-fd-card md:grid-cols-[0.85fr_1.15fr]">
           <div className="flex flex-col justify-center border-b border-amber-400/25 bg-amber-500/[0.06] p-6 md:border-r md:border-b-0 sm:p-8">
             <Heart className="size-5 text-amber-600 dark:text-amber-400" aria-hidden />
             <h3 className="mt-4 font-semibold">以个人身份支持</h3>
             <p className="mt-2 text-sm leading-relaxed text-fd-muted-foreground">
-              无需提前沟通，在爱发电选择月度支持即可。需要公开展示时，我们会确认你的名称、头像与主页链接。
+              无需提前沟通，推荐直接扫码支持；如需按月持续支持，可通过爱发电作为备选。需要公开展示时，我们会确认你的名称、头像与主页链接。
             </p>
-            <ActionLink href={afdianUrl} variant="primary" className="mt-5 w-fit">前往爱发电</ActionLink>
+            <div className="mt-5 flex flex-wrap items-center gap-2">
+              <PersonalSupportDialog className="w-fit" label="直接支持" />
+              <ActionLink href={afdianUrl} className="w-fit">爱发电</ActionLink>
+            </div>
           </div>
           <div className="flex flex-col gap-6 p-6 sm:flex-row sm:items-center sm:p-8">
             {/* eslint-disable-next-line @next/next/no-img-element */}
