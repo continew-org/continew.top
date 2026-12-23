@@ -1,5 +1,5 @@
 import { ExternalLink } from 'lucide-react';
-import { sponsorLogoUrl, type Companion, type TierKey } from '@/lib/sponsors';
+import { sponsorLink, sponsorLogoUrl, type Companion, type TierKey } from '@/lib/sponsors';
 import { cn } from '@/lib/cn';
 import { formatResourcePeriod } from '@/lib/sponsor-period';
 import { cardHover } from '@/components/site-primitives';
@@ -161,15 +161,16 @@ function CompanionCardContent({ companion }: Readonly<{ companion: Companion }>)
 export function CompanionCard({ companion }: { companion: Companion }) {
   const accent = relationMeta[getPrimaryRelation(companion)];
   const primaryRelation = getPrimaryRelation(companion);
+  const href = sponsorLink(companion, 'sponsor');
   const className = cn(
     'group relative block overflow-hidden rounded-xl border border-fd-border bg-fd-card p-4 text-left',
     primaryRelation === 'supporter' ? 'min-h-0' : 'h-full min-h-40',
-    companion.url && cn(cardHover, accent.hoverClass, focusRing),
+    href && cn(cardHover, accent.hoverClass, focusRing),
   );
 
-  return companion.url ? (
+  return href ? (
     <a
-      href={companion.url}
+      href={href}
       target="_blank"
       rel="noopener noreferrer"
       className={className}

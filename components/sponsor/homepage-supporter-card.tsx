@@ -1,5 +1,5 @@
 import { ExternalLink, Handshake, Heart, Server, type LucideIcon } from 'lucide-react';
-import { sponsorLogoUrl, type Companion, type TierKey } from '@/lib/sponsors';
+import { sponsorLink, sponsorLogoUrl, type Companion, type TierKey } from '@/lib/sponsors';
 import { cardHover } from '@/components/site-primitives';
 import { cn } from '@/lib/cn';
 import { focusRing } from '@/lib/site-design';
@@ -189,10 +189,11 @@ function CardContent({ companion }: Readonly<{ companion: Companion }>) {
 
 export function HomepageSupporterCard({ companion }: { companion: Companion }) {
   const className = 'group relative block h-full min-h-32 overflow-hidden rounded-xl border border-fd-border bg-fd-card p-4 text-left';
+  const href = sponsorLink(companion, 'sponsor');
 
-  return companion.url ? (
+  return href ? (
     <a
-      href={companion.url}
+      href={href}
       target="_blank"
       rel="noopener noreferrer"
       className={cn(className, cardHover, focusRing)}
@@ -204,5 +205,93 @@ export function HomepageSupporterCard({ companion }: { companion: Companion }) {
     <div className={className}>
       <CardContent companion={companion} />
     </div>
+  );
+}
+
+
+function SupporterPillVisual({ companion }: Readonly<{ companion: Companion }>) {
+  return (
+    <span
+      aria-hidden
+      className="relative flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-amber-500/25 bg-amber-500/10 text-xs font-semibold text-amber-700 dark:text-amber-300"
+    >
+      {companion.name.slice(0, 1)}
+      {companion.avatar && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={companion.avatar}
+          alt=""
+          loading="lazy"
+          className="absolute inset-0 size-full object-cover"
+        />
+      )}
+    </span>
+  );
+}
+
+export function HomepageSupporterStrip({
+  companions,
+}: Readonly<{ companions: Companion[] }>) {
+  return (
+    <ul className="flex max-w-full flex-wrap items-center justify-center gap-2.5">
+      {companions.map((companion) => {
+        const href = sponsorLink(companion, 'sponsor');
+        const className = cn(
+          'inline-flex min-h-14 max-w-full items-center gap-3 rounded-full border border-amber-500/25 bg-fd-card py-1.5 pl-1.5 pr-4 text-left shadow-sm',
+          href &&
+            cn(
+              'transition-colors hover:border-amber-500/55 hover:bg-amber-500/[0.06]',
+              focusRing,
+            ),
+        );
+        const body = (
+          <>
+            <SupporterPillVisual companion={companion} />
+            <span className="min-w-0">
+              <span className="flex items-center gap-2">
+                <span className="block max-w-40 truncate text-sm font-semibold leading-5 text-fd-foreground">
+                  {companion.name}
+                </span>
+                {companion.active && (
+                  <span
+                    title="持续支持中"
+                    aria-label="持续支持中"
+                    className="size-1.5 shrink-0 rounded-full bg-teal-500 shadow-[0_0_0_3px_color-mix(in_oklab,#14b8a6_12%,transparent)]"
+                  />
+                )}
+              </span>
+              <span className="mt-1 flex items-center gap-1.5 text-xs leading-4 text-fd-muted-foreground">
+                <Heart className="size-3 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden />
+                个人支持者
+              </span>
+            </span>
+            {href && (
+              <ExternalLink
+                aria-hidden
+                className="size-3.5 shrink-0 text-fd-muted-foreground/50 transition-colors group-hover:text-fd-foreground"
+              />
+            )}
+          </>
+        );
+
+        return (
+          <li key={companion.name} className="min-w-0 max-w-full">
+            {href ? (
+              <a
+                href={href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={cn(className, 'group')}
+              >
+                {body}
+                <span className="sr-only">（在新窗口打开）</span>
+              </a>
+            ) : (
+              <div className={className}>{body}</div>
+            )}
+          </li>
+        );
+      })}
+    </ul>
   );
 }

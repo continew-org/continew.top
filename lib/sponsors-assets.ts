@@ -33,7 +33,7 @@ export function assertSponsorAssetsExist(): void {
     ...getSponsors('infrastructure').map((sponsor) => ({ tier: 'infrastructure' as const, sponsor })),
   ];
   for (const { tier, sponsor } of entries) {
-    for (const file of [sponsor.img, sponsor.logo]) {
+    for (const file of [sponsor.img, sponsor.logo, sponsor.wordmark]) {
       if (!file) continue;
       if (!fs.existsSync(path.join(partnersRoot, file))) {
         missing.push(`  - ${tier} / ${sponsor.name}: ${SPONSOR_ASSET_BASE}/${file}`);
