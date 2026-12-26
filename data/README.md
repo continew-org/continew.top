@@ -372,8 +372,8 @@ Star 趋势图整块不渲染、Hero 右列退回单列——其余数据（三�
 | `need` | 是 | infrastructure | **需要什么**（需求词汇，主信息），如 `云服务器`、`Token 额度`、`数据库服务`；当前与历史条目都使用同一套需求型命名 |
 | `detail` | 否 | infrastructure | **实际提供的具体内容**（次级标注），如 `8C16G + 10M`、`ChatGPT 额度`。同类需求里谁给得更多，差异全在这里；只写 need 会抹平它 |
 | `qty` | 是 | infrastructure | 数量，如 `×1`、`不限` |
-| `periodStart` | 是 | infrastructure | 支持开始日期，`YYYY-MM-DD`（上海日历日）；开始日期未知时写 `null`（如只知「截至 2025.8」）。只有结束日期、没有开始日期的记录不参与 Hub 按版本时间窗口的自动匹配 |
-| `periodEnd` | 是 | infrastructure | 支持结束日期，`YYYY-MM-DD`；仍在进行中写 `null`。这是资源的**运转周期**，不是捐赠日期；展示文案由 `lib/sponsor-period.ts` 统一生成 |
+| `periodStart` | 是 | infrastructure；strategic 可选 | 支持开始日期，`YYYY-MM-DD`（上海日历日）；strategic 记录合作周期开始日期。开始日期未知时写 `null`（如只知「截至 2025.8」）。只有结束日期、没有开始日期的记录不参与 Hub 按版本时间窗口的自动匹配 |
+| `periodEnd` | 是 | infrastructure；strategic 可选 | 支持结束日期，`YYYY-MM-DD`；仍在进行中写 `null`。这是支持或资源的**运转周期**，不是捐赠日期；展示文案由 `lib/sponsor-period.ts` 统一生成 |
 | `current` | 否 | infrastructure | 当前在用的项；当前项排在数组前面 |
 | `env` / `spec` | 否 | infrastructure | 仅当前在用的服务器项：承载的服务与配置规格，供 `/demo` 页读取 |
 | `logo` | 否 | 企业 | 品牌标识，**本地素材**相对 `public/images/sponsor/partners/` 的路径（如 `aeoliancloud/logo.webp`） |

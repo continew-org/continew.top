@@ -58,6 +58,10 @@ export interface Sponsor extends Backer {
   img?: string;
   /** 一句话业务介绍，由合作方自己写，可核实、不写金额。 */
   description?: string;
+  /** 合作周期开始日期（`YYYY-MM-DD`）。 */
+  periodStart?: string | null;
+  /** 合作周期结束日期（`YYYY-MM-DD`）；`null` 表示仍在进行中。 */
+  periodEnd?: string | null;
 }
 
 /**
