@@ -26,7 +26,24 @@
     }
   ],
   "tiers": {
-    "strategic": [],
+    "strategic": [
+      {
+        "name": "莱卡云",
+        "url": "https://www.lcayun.com/",
+        "links": {
+          "docs": "https://www.lcayun.com/?utm_source=continew&utm_medium=sponsor&utm_campaign=continew_2026&utm_content=docs",
+          "demo": "https://www.lcayun.com/?utm_source=continew&utm_medium=sponsor&utm_campaign=continew_2026&utm_content=demo",
+          "sponsor": "https://www.lcayun.com/?utm_source=continew&utm_medium=sponsor&utm_campaign=continew_2026&utm_content=sponsor",
+          "readme": "https://www.lcayun.com/?utm_source=continew&utm_medium=sponsor&utm_campaign=continew_2026&utm_content=readme"
+        },
+        "logo": "lcayun/logo.webp",
+        "wordmark": "lcayun/wordmark.webp",
+        "img": "lcayun/banner.webp",
+        "description": "为 Java 项目部署、Docker 应用和网站搭建提供云服务器。",
+        "periodStart": "2026-12-26",
+        "periodEnd": "2027-12-26"
+      }
+    ],
     "infrastructure": [
       {
         "name": "风铃云信息科技",
